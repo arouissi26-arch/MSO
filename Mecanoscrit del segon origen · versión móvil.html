@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mecanoscrit del segon origen · versión móvil</title>
+<meta name="claude:search" content="Lector para móvil con dos modos: lectura en desplazamiento vertical y libro con páginas que se pasan con el dedo. Muestra un texto en catalán con las palabras difíciles glosadas en color. Incluye ajustes de accesibilidad: tipografía para dislexia, espaciado, regla de lectura, varios temas de color con alto contraste y lectura en voz alta.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic/index.css">
+<style>
+:root{
+  --serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --bg:#ece6d8; --paper:#fbf7ee; --ink:#2a2622; --muted:#6a6155; --accent:#a8431f; --gloss:#a8431f; --onacc:#fff;
+  --hl:rgba(255,200,60,.38); --bar:#f6f1e5; --line:#d9cfb9; --tb:50px; --bb:62px;
+}
+[data-theme="sepia"]{--bg:#d9c9a8; --paper:#f1e4c6; --ink:#3b2f1e; --muted:#66543a; --accent:#8d3a14; --gloss:#8d3a14; --bar:#eadcba; --line:#c9b78d}
+[data-theme="azul"]{--bg:#c3d3e4; --paper:#e9f1f9; --ink:#1b2430; --muted:#4d5a70; --accent:#0f4c8a; --gloss:#0f4c8a; --bar:#dce8f3; --line:#b3c6da}
+[data-theme="dark"]{color-scheme:dark;--bg:#0d0f13; --paper:#1a1d24; --ink:#dedacf; --muted:#8e939e; --accent:#e3a857; --gloss:#e3a857; --onacc:#1a1d24; --hl:rgba(227,168,87,.24); --bar:#12151a; --line:#272b34}
+[data-theme="contrast"]{color-scheme:dark;--bg:#000; --paper:#000; --ink:#fff; --muted:#e6e6e6; --accent:#ffe14d; --gloss:#ffe14d; --onacc:#000; --hl:rgba(255,225,77,.3); --bar:#000; --line:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);overscroll-behavior:none}
+body[data-mode="book"]{background:var(--bg);overflow:hidden;position:fixed;inset:0;width:100%}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ---- barras ---- */
+#top{position:fixed;top:0;left:0;right:0;height:var(--tb);z-index:50;background:var(--bar);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px}
+#top .brand{font:700 15px/1.15 var(--serif);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top .brand small{display:block;font:500 10.5px var(--sans);color:var(--muted);letter-spacing:.03em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--paper);flex:none}
+.seg button{border:0;background:none;padding:0 15px;min-height:36px;font-size:14px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--onacc)}
+#prog{position:absolute;left:0;bottom:-1px;height:3px;width:0;background:var(--accent)}
+#bot{position:fixed;bottom:0;left:0;right:0;height:var(--bb);z-index:50;background:var(--bar);border-top:1px solid var(--line)}
+#bot .row{display:none;height:100%;align-items:stretch}
+body[data-mode="scroll"] #rowS{display:flex}
+body[data-mode="book"] #rowB{display:flex}
+#bot button{flex:1;min-width:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font:600 11px var(--sans);color:var(--ink);padding:0 2px}
+#bot button b{font:600 19px/1 var(--sans)}
+#bot button[aria-pressed="true"]{color:var(--accent)}
+#bot button:disabled{opacity:.35}
+#bot button:active{background:var(--line)}
+#bot .lbl{flex:1.5;display:flex;align-items:center;justify-content:center;font:700 14px var(--sans);font-variant-numeric:tabular-nums;text-align:center}
+
+/* ---- texto ---- */
+.txt{font-family:var(--ff,var(--serif));letter-spacing:var(--ls,0);word-spacing:var(--ws,0);color:var(--ink);text-align:justify;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+body.left .txt{text-align:left;hyphens:none;-webkit-hyphens:none}
+body.bold .txt{font-weight:600}
+.txt p{margin:0 0 .6em;line-height:var(--lh,1.5)}
+.txt p.d{padding-left:.95em;text-indent:-.95em;margin-bottom:.35em}
+.txt .num{font:700 .6em var(--sans);color:var(--accent);margin-right:.5em;vertical-align:.4em}
+.txt .g{font-style:normal;color:var(--gloss);font-size:.84em;font-family:var(--ffg,var(--sans))}
+.nogloss .g{display:none}
+.speaking{background:var(--hl);box-shadow:0 0 0 5px var(--hl);border-radius:4px}
+.head{text-align:center;margin:0 0 1em}
+.head .kicker{font:600 .62em var(--ffg,var(--sans));letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.head h1{font-weight:700;font-size:1.7em;line-height:1.15;font-family:var(--ff,var(--serif));margin:.3em 0 .15em;text-align:center;hyphens:none}
+.head .sub{font-style:italic;font-size:.85em;color:var(--muted)}
+.head .orn{margin:.7em auto .5em;width:3.2em;height:1px;background:var(--accent);opacity:.7}
+.head .note{font-size:.72em;line-height:1.45;font-family:var(--ffg,var(--sans));color:var(--muted);text-align:left;border-left:2px solid var(--accent);padding-left:.8em;margin-top:.8em}
+
+/* ---- lectura ---- */
+#scrollView{padding:calc(var(--tb) + 14px) 0 calc(var(--bb) + 22px)}
+body[data-mode="book"] #scrollView{display:none}
+#article{font-size:calc(19px * var(--sc,1));padding:4px 18px 10px;max-width:42rem;margin:0 auto}
+#article p{line-height:var(--lh,1.75);margin-bottom:1em;scroll-margin-top:calc(var(--tb) + 12px)}
+#article p.d{margin-bottom:.5em}
+#article .head h1{font-size:1.9em}
+.endmark{text-align:center;color:var(--muted);font:.8em var(--sans);margin-top:2.2em}
+.endmark b{display:block;font:1.4em var(--serif);letter-spacing:.4em;color:var(--accent);margin-bottom:.5em}
+
+/* ---- libro (hojas que se levantan, sin caras traseras: robusto en iOS y Android) ---- */
+#bookView{display:none;position:fixed;left:0;right:0;top:var(--tb);bottom:var(--bb);overflow:hidden}
+body[data-mode="book"] #bookView{display:block}
+#stage{position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#book{position:absolute}
+.leaf{position:absolute;inset:0;transform-origin:left center;-webkit-transform-origin:left center;display:none;
+  background:var(--paper);overflow:hidden;border-radius:2px 9px 9px 2px;box-shadow:0 3px 14px rgba(0,0,0,.28)}
+.leaf .body{position:absolute;overflow:hidden}
+.leaf .pn{position:absolute;left:0;right:0;bottom:11px;text-align:center;font:600 12px var(--sans);color:var(--muted)}
+.leaf .gutter{position:absolute;left:0;top:0;bottom:0;width:16px;background:linear-gradient(90deg,rgba(0,0,0,.2),transparent);pointer-events:none}
+.leaf .shade,.leaf .cast{position:absolute;inset:0;pointer-events:none;opacity:0}
+.leaf .shade{background:#000}
+.leaf .cast{background:linear-gradient(90deg,rgba(0,0,0,.6),transparent 65%)}
+[data-theme="contrast"] .leaf{outline:1px solid #fff;outline-offset:-1px}
+.leaf.cover{background:linear-gradient(135deg,#4d2b31 0%,#34191f 55%,#2a1318 100%);color:#e6cf9b;border-radius:2px 7px 7px 2px}
+.cover .frame{position:absolute;inset:6%;border:1.5px solid rgba(230,207,155,.75);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6%;gap:.8em}
+.cover .frame::after{content:"";position:absolute;inset:5px;border:1px solid rgba(230,207,155,.3)}
+.cover .by{font:600 11px var(--sans);letter-spacing:.28em;text-transform:uppercase;color:#d6bd86}
+.cover h2{font:700 30px/1.1 var(--serif);margin:0;color:#f0dcab}
+.cover .ct-sub{font:italic 14px var(--serif);color:#cdb47c}
+.cover svg{width:52%;max-width:180px;height:auto}
+#hint{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:11px var(--sans);color:var(--muted);pointer-events:none;transition:opacity .6s}
+#measure{position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none}
+
+/* ---- ajustes (hoja inferior) ---- */
+#scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:71;max-height:86%;overflow:auto;-webkit-overflow-scrolling:touch;display:none;
+  background:var(--bar);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:6px 18px 28px;font:16px/1.35 var(--sans);box-shadow:0 -14px 40px rgba(0,0,0,.4)}
+body.sheet-open #scrim,body.sheet-open #sheet{display:block}
+#sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:6px auto 8px}
+#sheet .ph{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:4px}
+#sheet h3{font:700 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:20px 0 4px}
+#sheet label{display:block;margin:12px 0 0;font-weight:600}
+#sheet label.chk{display:flex;gap:12px;align-items:flex-start;font-weight:500;min-height:44px;align-items:center}
+#sheet label.chk small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+#sheet input[type=checkbox]{width:26px;height:26px;flex:none;accent-color:var(--accent);margin:0}
+#sheet input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0 0;height:30px}
+#sheet output{float:right;color:var(--muted);font-weight:500}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:0 14px;min-height:46px;font-size:16px}
+.btn[aria-pressed="true"]{border:2px solid var(--accent);color:var(--accent);font-weight:700}
+#sheet select.btn{width:100%;margin-top:6px}
+.presets{display:flex;gap:10px;margin-top:8px}.presets .btn{flex:1}
+.sizer{display:flex;gap:10px;align-items:center;margin-top:8px}.sizer .btn{flex:1;font-weight:700}.sizer span{min-width:56px;text-align:center;font-weight:700}
+#aThemes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#aStatus{margin-top:12px;font-size:13.5px;color:var(--muted);min-height:1.2em}
+body[data-mode="scroll"] .only-book,body[data-mode="book"] .only-scroll{display:none!important}
+
+#dysBanner{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin:0 0 14px;padding:12px 14px;border:2px solid var(--accent);border-radius:12px;background:var(--bar);font:14px/1.4 var(--sans);color:var(--ink)}
+#dysBanner[hidden]{display:none}
+#dysBanner b{display:block;font-size:15px;margin-bottom:2px}
+#dysBanner span{color:var(--muted)}
+#dysBanner .acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn.hl{background:var(--accent);color:var(--onacc);border-color:var(--accent);font-weight:700}
+#bot .js-set{color:var(--accent)}
+#bot .js-set b{color:var(--accent)}
+/* ---- regla ---- */
+#ruler{position:fixed;left:0;right:0;top:0;z-index:40;pointer-events:none;display:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.48);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+[data-theme="dark"] #ruler,[data-theme="contrast"] #ruler{box-shadow:0 0 0 100vmax rgba(0,0,0,.62)}
+</style>
+</head>
+<body data-mode="scroll">
+
+<header id="top">
+  <div class="brand">Mecanoscrit del segon origen<small>Manuel de Pedrolo</small></div>
+  <div class="seg" role="group" aria-label="Modo de lectura">
+    <button id="mScroll" aria-pressed="true">Leer</button>
+    <button id="mBook" aria-pressed="false">Libro</button>
+  </div>
+  <div id="prog"></div>
+</header>
+
+<main id="scrollView"><div id="dysBanner" style="margin:0 12px 10px" role="region" aria-label="Ayuda para dislexia"><div><b>¿Dislexia o dificultad para leer?</b><span>Activa con un toque un perfil con letra OpenDyslexic, más espacio, texto a la izquierda y regla de lectura. Después puedes ajustarlo todo a tu gusto.</span></div>
+<div class="acts"><button class="btn hl" id="dysOn">Activar perfil dislexia</button><button class="btn" id="dysMore">Más opciones</button><button class="btn" id="dysX" aria-label="Ocultar este aviso">✕</button></div></div>
+<article id="article" class="txt" lang="ca"></article></main>
+
+<section id="bookView" role="region" aria-label="Libro">
+  <div id="stage"><div id="book"></div><div id="hint">Desliza el dedo o toca los lados</div></div>
+</section>
+
+<nav id="bot" aria-label="Controles">
+  <div class="row" id="rowS">
+    <button id="fMinus" aria-label="Letra más pequeña"><b>A−</b>Menos</button>
+    <button id="fPlus" aria-label="Letra más grande"><b>A+</b>Más</button>
+    <button id="tAuto" aria-pressed="false"><b>▶</b>Auto</button>
+    <button class="js-speak" aria-pressed="false"><b>🔊</b>Escuchar</button>
+    <button class="js-set" aria-haspopup="dialog"><b>♿</b>Dislexia</button>
+  </div>
+  <div class="row" id="rowB">
+    <button id="bPrev" aria-label="Página anterior"><b>‹</b>Atrás</button>
+    <div class="lbl" id="pgLabel" aria-live="polite"></div>
+    <button class="js-speak" aria-pressed="false"><b>🔊</b>Escuchar</button>
+    <button class="js-set" aria-haspopup="dialog"><b>♿</b>Dislexia</button>
+    <button id="bNext" aria-label="Página siguiente"><b>›</b>Sigue</button>
+  </div>
+</nav>
+
+<div id="scrim"></div>
+<div id="sheet" role="dialog" aria-label="Ajustes y accesibilidad">
+  <div class="grab"></div>
+  <div class="ph"><b>Ayuda para dislexia y accesibilidad</b><button class="btn" id="aClose" aria-label="Cerrar" style="min-width:46px">✕</button></div>
+  <div class="presets"><button class="btn" id="pDys">Perfil dislexia</button><button class="btn" id="pReset">Restablecer</button></div>
+
+  <h3>Texto</h3>
+  <div class="sizer"><button class="btn" id="sMinus" aria-label="Letra más pequeña">A−</button><span id="sVal">100%</span><button class="btn" id="sPlus" aria-label="Letra más grande">A+</button></div>
+  <label>Tipo de letra
+    <select class="btn" id="aFont">
+      <option value="serif">Clásica con serifa</option>
+      <option value="atkinson">Atkinson Hyperlegible (muy legible)</option>
+      <option value="dyslexic">OpenDyslexic (para dislexia)</option>
+      <option value="sans">Sans del sistema</option>
+    </select></label>
+  <label>Interlineado <output id="oLh"></output><input type="range" id="aLh" min="1.3" max="2.4" step="0.1"></label>
+  <label>Espacio entre letras <output id="oLs"></output><input type="range" id="aLs" min="0" max="0.15" step="0.01"></label>
+  <label>Espacio entre palabras <output id="oWs"></output><input type="range" id="aWs" min="0" max="0.5" step="0.05"></label>
+  <label class="chk" style="margin-top:8px"><input type="checkbox" id="tGloss"><span>Mostrar glosas (significados en color)</span></label>
+  <label class="chk"><input type="checkbox" id="aLeft"><span>Alinear a la izquierda<small>Sin justificar ni partir palabras.</small></span></label>
+  <label class="chk"><input type="checkbox" id="aBold"><span>Texto más grueso</span></label>
+
+  <h3>Color</h3>
+  <div id="aThemes" role="group" aria-label="Tema de color"></div>
+
+  <h3>Ayudas</h3>
+  <label class="chk"><input type="checkbox" id="aRuler"><span>Regla de lectura<small>Resalta la línea que tocas con el dedo.</small></span></label>
+  <label class="chk"><input type="checkbox" id="aMotion"><span>Sin animaciones<small>Las páginas cambian al instante.</small></span></label>
+  <label>Velocidad de la voz <select class="btn" id="aRate"><option value="0.7">Lenta</option><option value="0.85">Tranquila</option><option value="1" selected>Normal</option><option value="1.2">Rápida</option></select></label>
+  <label class="only-scroll">Velocidad del desplazamiento automático <select class="btn" id="sSpeed"><option value="22">Lento</option><option value="42" selected>Normal</option><option value="75">Rápido</option></select></label>
+  <label class="only-book">Ir a la página <output id="oGo"></output><input type="range" id="aGo" min="0" max="1" value="0"></label>
+  <div id="aStatus" aria-live="polite"></div>
+</div>
+<div id="ruler" aria-hidden="true"></div>
+<div id="measure" class="txt" lang="ca"></div>
+
+<script>
+const DATA = {"title": "Mecanoscrit del segon origen", "author": "Manuel de Pedrolo", "sub": "primer quadern · quadern de la destrucció", "note": "Text complet del primer quadern. Les paraules difícils dels paràgrafs 1 a 23 van glossades en color, entre claudàtors, amb un sinònim o una definició breu.", "blocks": [{"k": "p", "n": 1, "t": ["L’Alba,", "una", "noia", "de", "catorze", "anys,", "verge", "i", "bruna<i class=\"g\"> [morena]</i>,", "tornava", "de", "l’hort", "de", "casa", "seva", "amb", "un", "cistellet<i class=\"g\"> [cistella petita]</i>", "de", "figues", "negres,", "de", "coll", "de", "dama<i class=\"g\"> [una varietat de figa]</i>,", "quan", "s’aturà", "a", "avergonyir<i class=\"g\"> [reprendre]</i>", "dos", "nois,", "que", "n’apallissaven<i class=\"g\"> [pegaven]</i>", "un", "altre", "i", "el", "feien", "caure", "al", "toll<i class=\"g\"> [bassa d’aigua]</i>", "de", "la", "resclosa<i class=\"g\"> [mur que atura el riu]</i>,", "i", "els", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Què", "us", "ha", "fet?"]}, {"k": "p", "n": null, "t": ["I", "ells", "li", "van", "contestar:"]}, {"k": "d", "n": null, "t": ["—No", "el", "volem", "amb", "nosaltres,", "perquè", "és", "negre."]}, {"k": "d", "n": null, "t": ["—I", "si", "s’ofega?"]}, {"k": "p", "n": null, "t": ["I", "ells", "es", "van", "arronsar", "d’espatlles<i class=\"g\"> [fer el gest de no saber-ho]</i>,", "car", "eren", "dos", "nois", "formats", "en", "un", "ambient", "cruel,", "de", "prejudicis<i class=\"g\"> [idees fetes]</i>."]}, {"k": "p", "n": 2, "t": ["I", "aleshores,", "quan", "l’Alba", "ja", "deixava", "el", "cistellet", "per", "tal", "de", "llançar-se", "a", "l’aigua", "sense", "ni", "treure’s", "la", "roba,", "puix", "que<i class=\"g\"> [ja que]</i>", "només", "duia", "uns", "shorts", "i", "una", "brusa", "sobre", "la", "pell,", "el", "cel", "i", "la", "terra", "van", "començar", "a", "vibrar", "amb", "una", "mena", "de", "trepidació<i class=\"g\"> [tremolor]</i>", "sorda", "que", "s’anava", "accentuant<i class=\"g\"> [fent més forta]</i>,", "i", "un", "dels", "nois,", "que", "havia", "alçat", "el", "cap,", "digué:"]}, {"k": "d", "n": null, "t": ["—Mireu!"]}, {"k": "p", "n": null, "t": ["Tots", "tres", "van", "poder", "veure", "una", "gran", "formació<i class=\"g\"> [grup ordenat]</i>", "d’aparells", "que", "s’atansava<i class=\"g\"> [s’acostava]</i>", "remorosament<i class=\"g\"> [fent soroll]</i>", "de", "la", "llunyania,", "i", "n’hi", "havia", "tants", "que", "cobrien", "l’horitzó.", "L’altre", "noi", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Són", "platets", "voladors,", "tu!"]}, {"k": "p", "n": 3, "t": ["I", "l’Alba", "va", "mirar", "encara", "un", "moment", "cap", "als", "estranys", "objectes", "ovalats<i class=\"g\"> [amb forma d’ou]</i>", "i", "plans", "que", "avançaven", "de", "pressa", "cap", "a", "la", "vila<i class=\"g\"> [el poble]</i>", "mentre", "la", "tremolor", "de", "la", "terra", "i", "de", "l’aire", "augmentava", "i", "el", "soroll", "creixia,", "però", "va", "pensar", "de", "nou", "en", "el", "fill", "de", "la", "seva", "veïna", "Margarida,", "en", "Dídac,", "que", "havia", "desaparegut", "en", "les", "profunditats", "de", "la", "resclosa,", "i", "es", "va", "capbussar<i class=\"g\"> [tirar de cap a l’aigua]</i>", "en", "l’aigua,", "darrera", "els", "nois,", "que", "s’havien", "oblidat", "del", "tot", "de", "llur", "acció<i class=\"g\"> [el que havien fet]</i>", "i", "ara", "deien:"]}, {"k": "d", "n": null, "t": ["—Guaita", "com", "brillen!", "Semblen", "de", "foc!"]}, {"k": "p", "n": 4, "t": ["I", "dins", "l’aigua,", "quan", "ja", "nedava", "cap", "a", "les", "pregoneses<i class=\"g\"> [el fons]</i>,", "l’Alba", "es", "va", "sentir", "com", "estirada", "per", "la", "puixança<i class=\"g\"> [la força]</i>", "d’un", "moviment", "interior", "que", "volia", "endur-se-la", "altre", "cop", "a", "la", "superfície,", "però", "ella", "lluità", "enèrgicament", "i", "amb", "tot", "el", "seu", "braó<i class=\"g\"> [valor]</i>", "contra", "les", "onades", "i", "els", "remolins<i class=\"g\"> [girs de l’aigua]</i>,", "que", "alteraven", "la", "calma", "habitual", "del", "toll,", "i", "bracejà<i class=\"g\"> [va remar]</i>", "amb", "esforç", "per", "atansar-se<i class=\"g\"> [acostar-se]</i>", "a", "l’indret", "on", "havia", "vist", "desaparèixer", "en", "Dídac."]}, {"k": "p", "n": null, "t": ["Una", "altra", "commoció<i class=\"g\"> [sacsejada]</i>", "de", "l’aigua,", "més", "intensa,", "l’apartà", "de", "la", "riba", "sense", "vèncer-la,", "car", "ella", "li", "oposà", "tota", "la", "seva", "voluntat", "i", "els", "recursos", "de", "la", "seva", "destresa<i class=\"g\"> [habilitat]</i>", "i,", "per", "sota", "el", "vòrtex<i class=\"g\"> [remolí molt fort]</i>", "que", "estava", "a", "punt", "de", "dominar-la,", "s’enfonsà", "encara", "i", "va", "nedar", "cap", "a", "les", "lianes<i class=\"g\"> [plantes enfiladisses]</i>", "que", "empresonaven", "el", "noi."]}, {"k": "p", "n": 5, "t": ["I", "sense", "tocar", "terra,", "ara", "en", "una", "aigua", "que", "tornava", "a", "encalmar-se<i class=\"g\"> [calmar-se]</i>", "sobtadament,", "va", "arrencar", "en", "Dídac", "de", "les", "plantes", "grimpaires<i class=\"g\"> [que s’enfilen]</i>,", "entre", "els", "circells<i class=\"g\"> [tiges primes amb què s’agafen]</i>", "de", "les", "quals", "d’altres", "infants", "havien", "trobat", "la", "mort,", "i,", "sense", "que", "ell", "li", "donés", "cap", "feina,", "puix", "que", "havia", "perdut", "el", "coneixement,", "va", "arrossegar-lo", "amb", "una", "mà,", "mentre", "l’altra", "i", "les", "cames", "obrien", "un", "solc<i class=\"g\"> [camí]</i>", "cap", "a", "la", "superfície,", "on", "la", "respiració", "continguda<i class=\"g\"> [aguantada]</i>", "va", "explotar-li,", "com", "una", "bombolla", "que", "es", "forada<i class=\"g\"> [es trenca]</i>,", "abans", "de", "continuar", "nedant", "fins", "on", "la", "riba", "baixava", "a", "nivell", "de", "l’aigua."]}, {"k": "p", "n": null, "t": ["En", "enfilar-s’hi", "i", "hissar-hi<i class=\"g\"> [pujar-hi]</i>", "el", "cos", "exànime<i class=\"g\"> [sense vida]</i>", "del", "noi,", "encara", "va", "tenir", "temps", "de", "veure", "com", "el", "núvol", "d’aparells", "desapareixia", "per", "l’horitzó", "de", "llevant<i class=\"g\"> [est]</i>."]}, {"k": "p", "n": 6, "t": ["I,", "sense", "entretenir-se,", "l’Alba", "va", "ajeure<i class=\"g\"> [estirar]</i>", "en", "Dídac", "de", "bocons<i class=\"g\"> [de panxa cap avall]</i>", "sobre", "l’herba", "del", "marge,", "va", "fer-li", "treure", "tanta", "aigua", "com", "pogué,", "el", "girà", "de", "cara", "enlaire", "en", "comprovar", "que", "encara", "no", "donava", "senyals", "de", "vida", "i", "enfonsà", "la", "boca", "entre", "els", "seus", "llavis", "per", "tal", "de", "passar-li", "l’aire", "dels", "propis", "pulmons", "fins", "que", "el", "noi", "parpellejà<i class=\"g\"> [obrir i tancar els ulls]</i>", "i", "es", "va", "moure,", "com", "si", "aquella", "boca", "estranya", "li", "fes", "nosa."]}, {"k": "p", "n": null, "t": ["Va", "treure-li", "la", "roba", "xopa<i class=\"g\"> [mullada]</i>", "perquè", "el", "sol", "eixugués<i class=\"g\"> [assequés]</i>", "el", "seu", "cos,", "va", "friccionar-lo<i class=\"g\"> [fregar-lo]</i>", "encara,", "tota", "abocada<i class=\"g\"> [inclinada]</i>", "al", "seu", "damunt,", "i", "només", "llavors,", "quan", "ell", "ja", "es", "recobrava<i class=\"g\"> [tornava en si]</i>,", "se", "li", "acudí", "d’estranyar-se", "que", "els", "dos", "nois", "que", "l’havien", "empès", "no", "haguessin", "acudit<i class=\"g\"> [vingut]</i>."]}, {"k": "p", "n": 7, "t": ["I", "després", "va", "veure", "que", "tots", "dos", "eren", "ajaçats<i class=\"g\"> [estirats]</i>", "a", "terra,", "garratibats<i class=\"g\"> [rígids]</i>", "i", "amb", "les", "faccions", "contretes<i class=\"g\"> [la cara tensa]</i>,", "com", "colpits", "per", "un", "atac", "d’apoplexia<i class=\"g\"> [hemorràgia cerebral]</i>", "que", "els", "hagués", "deixats", "amb", "la", "cara", "groc-rosada.", "El", "cistellet", "s’havia", "capgirat<i class=\"g\"> [girat del revés]</i>", "i", "totes", "les", "figues", "eren", "escampades", "a", "llur", "entorn,", "però", "no", "n’havien", "menjat,", "car", "tenien", "els", "llavis", "nets.", "En", "Dídac,", "que", "es", "redreçava<i class=\"g\"> [s’aixecava]</i>,", "preguntà:"]}, {"k": "d", "n": null, "t": ["—Què", "fan,", "Alba?"]}, {"k": "d", "n": null, "t": ["—No", "ho", "sé…", "Anem,", "que", "no", "et", "volen."]}, {"k": "d", "n": null, "t": ["—Vols", "dir", "que", "no", "són", "morts?"]}, {"k": "p", "n": 8, "t": ["I", "llavors,", "l’Alba,", "que", "es", "girava", "en", "adonar-se", "que", "tenia", "un", "gran", "esquinç<i class=\"g\"> [estrip]</i>", "a", "la", "brusa,", "va", "alçar", "la", "vista", "cap", "al", "poble", "i", "obrí", "la", "boca", "sense", "que", "li’n", "sortís", "cap", "so.", "Al", "seu", "davant,", "a", "tres-cents", "metres,", "Benaura", "semblava", "un", "altre,", "més", "pla;", "sota", "la", "pols", "que", "hi", "penjava", "com", "una", "boira", "llorda<i class=\"g\"> [espessa i bruta]</i>", "i", "persistent,", "les", "cases", "s’amuntegaven<i class=\"g\"> [es posaven en munt]</i>", "les", "unes", "damunt", "les", "altres,", "com", "esclafades<i class=\"g\"> [aixafades]</i>", "per", "una", "gran", "mà", "barroera<i class=\"g\"> [poc fina]</i>.", "Tornà", "a", "tancar", "els", "llavis,", "va", "obrir-los", "de", "nou", "i", "exclamà:"]}, {"k": "d", "n": null, "t": ["—Oh!"]}, {"k": "p", "n": null, "t": ["I", "tot", "seguit,", "sense", "recordar-se", "que", "la", "brusa", "ja", "no", "li", "amagava", "les", "sines<i class=\"g\"> [els pits]</i>,", "va", "arrencar", "a", "córrer", "camí", "avall."]}, {"k": "p", "n": 9, "t": ["I", "a", "la", "vila", "no", "quedava", "res", "dempeus.", "Els", "edificis", "s’havien", "aclofat<i class=\"g\"> [esfondrat]</i>", "sobre", "ells", "mateixos,", "talment", "com", "si", "de", "cop", "i", "volta", "els", "haguessin", "flaquejat<i class=\"g\"> [afeblit]</i>", "les", "parets,", "sobre", "les", "runes<i class=\"g\"> [restes]</i>", "de", "les", "quals", "havien", "caigut", "les", "teulades.", "Tot", "de", "pedres", "i", "de", "teules", "partides", "eren", "escampades", "pels", "carrers", "i", "cobrien,", "sobretot,", "les", "voreres,", "però", "l’esfondrament", "era", "massa", "aplomat<i class=\"g\"> [vertical]</i>", "per", "haver", "deixat", "intransitables<i class=\"g\"> [per on no es pot passar]</i>", "les", "vies", "més", "amples,", "per", "on", "ja", "corria", "l’aigua", "de", "les", "canonades", "esbotzades<i class=\"g\"> [trencades]</i>", "que,", "en", "alguns", "llocs,", "alçaven", "guèisers<i class=\"g\"> [raigs d’aigua]</i>", "impetuosos", "entre", "la", "polseguera<i class=\"g\"> [la pols]</i>."]}, {"k": "p", "n": null, "t": ["En", "molts", "indrets,", "els", "murs", "baixos", "continuaven", "drets,", "com", "per", "contenir", "a", "l’interior", "el", "vessament<i class=\"g\"> [la caiguda]</i>", "dels", "pisos", "alts", "amuntegats,", "en", "alguns", "casos,", "entre", "parets", "que,", "esquerdades<i class=\"g\"> [trencades]</i>", "i", "tot,", "havien", "resistit", "l’impuls", "ferotge", "d’un", "atac", "anihilador<i class=\"g\"> [que destrueix tot]</i>.", "Perquè", "tot", "allò", "ho", "havien", "fet", "aquells", "aparells", "misteriosos,", "l’Alba", "n’estava", "segura."]}, {"k": "p", "n": 10, "t": ["I", "arreu,", "mig", "colgats<i class=\"g\"> [enterrats]</i>", "per", "les", "runes,", "a", "l’interior", "dels", "cotxes", "aturats,", "pels", "carrers,", "hi", "havia", "cadàvers,", "una", "gran", "quantitat", "de", "cadàvers,", "tots", "amb", "la", "cara", "contreta", "en", "un", "rictus<i class=\"g\"> [gest fix]</i>", "estrany", "i", "la", "pell", "groc-rosada."]}, {"k": "p", "n": null, "t": ["No", "els", "havien", "abatut<i class=\"g\"> [matat]</i>", "ni", "pedres", "ni", "caps", "de", "biga<i class=\"g\"> [biga = barra de fusta que sosté el sostre]</i>,", "car", "alguns", "reposaven", "en", "espais", "nets", "i", "jeien<i class=\"g\"> [estaven estirats]</i>", "sencers,", "sense", "sang", "visible", "ni", "ferides,", "simplement", "caiguts", "com", "sota", "el", "llamp", "de", "l’apoplexia.", "D’altres,", "en", "canvi,", "penjaven", "dels", "trespols<i class=\"g\"> [sostres]</i>", "oberts", "o", "treien", "tot", "just", "un", "membre,", "o", "el", "cap,", "d’entre", "els", "enderrocs<i class=\"g\"> [runes]</i>", "que", "els", "empresonaven.", "Ella", "els", "coneixia", "gairebé", "tots;", "eren", "veïns,", "amics,", "gent", "que", "estava", "acostumada", "a", "veure", "cada", "dia."]}, {"k": "p", "n": null, "t": ["També", "hi", "devia", "haver", "els", "seus", "pares."]}, {"k": "p", "n": 11, "t": ["I", "va", "tornar", "a", "córrer,", "ara", "panteixant<i class=\"g\"> [respirant amb esforç]</i>", "sota", "un", "esquinçall<i class=\"g\"> [tros de roba estripada]</i>", "de", "brusa", "que", "s’havia", "lligat", "a", "la", "cara", "a", "tall", "de", "morrió<i class=\"g\"> [roba que tapa nas i boca]</i>,", "contra", "la", "pols", "que", "la", "feia", "estossegar<i class=\"g\"> [tossir]</i>.", "Es", "va", "moure", "cap", "a", "la", "plaça,", "on", "el", "capdamunt", "del", "campanar,", "gairebé", "intocat,", "s’alçava", "ben", "dret", "sobre", "les", "runes", "de", "l’església,", "que", "tallaven", "l’entrada", "als", "carrerons", "de", "darrera,", "prou", "estrets", "per", "obligar-la", "a", "escalar<i class=\"g\"> [enfilar-se per]</i>", "turons", "de", "mobles,", "de", "tàpia<i class=\"g\"> [paret de terra]</i>,", "de", "cadàvers,", "i", "a", "davallar", "per", "terraplens", "la", "superfície", "dels", "quals", "rodolava", "sota", "els", "seus", "peus."]}, {"k": "p", "n": null, "t": ["Va", "anar", "orientant-se", "per", "una", "geografia", "ciutadana", "ací", "desconeguda,", "travessà", "pel", "talús<i class=\"g\"> [pendent]</i>", "d’uns", "baixos", "que", "després", "es", "van", "enfonsar", "i", "gairebé", "la", "colgaren,", "va", "saltar", "un", "mur", "alt", "on", "s’enganxà", "un", "carnal<i class=\"g\"> [tros de roba]</i>", "dels", "shorts,", "que", "van", "obrir-se", "de", "dalt", "a", "baix,", "retinguts", "només", "per", "la", "trinxa<i class=\"g\"> [cinturó]</i>,", "i,", "per", "un", "carrer", "curt", "i", "badívol<i class=\"g\"> [ample]</i>,", "però", "inundat", "per", "una", "font", "improvisada,", "continuà", "corrent", "cap", "al", "tombant<i class=\"g\"> [revolt]</i>", "on", "hi", "havia", "casa", "seva."]}, {"k": "p", "n": 12, "t": ["I", "ara", "la", "casa", "ja", "no", "ho", "era.", "Els", "dos", "pisos", "de", "la", "construcció", "s’havien", "precipitat", "damunt", "el", "sostre", "dels", "baixos,", "el", "qual", "també", "es", "devia", "haver", "ensulsiat<i class=\"g\"> [esfondrat]</i>", "darrera", "la", "porta", "que", "ara,", "amb", "la", "paret", "lleugerament", "inflada", "per", "la", "pressió,", "tancava", "la", "tomba", "on", "reposaven", "el", "pare,", "la", "mare,", "la", "germana", "que", "s’havia", "de", "casar", "el", "mes", "vinent…"]}, {"k": "p", "n": null, "t": ["Va", "alçar", "les", "mans,", "les", "aplanà", "contra", "la", "fusta", "sòlida", "i,", "després,", "les", "va", "anar", "deixant", "relliscar", "lentament,", "amb", "tot", "el", "cos", "que", "cedia", "sobre", "les", "cames", "desvalgudes<i class=\"g\"> [sense forces]</i>", "fins", "que", "els", "genolls", "van", "tocar", "el", "terra", "ple", "de", "guixots<i class=\"g\"> [trossos de guix]</i>,", "i", "tota", "ella,", "indiferent", "al", "dolor", "físic,", "es", "va", "arraulir<i class=\"g\"> [fer-se petita]</i>", "bo", "i", "mormolant<i class=\"g\"> [parlant baix]</i>:"]}, {"k": "d", "n": null, "t": ["—Mare!", "Mare…"]}, {"k": "p", "n": 13, "t": ["I", "els", "llavis", "li", "tremolaven", "amb", "el", "plor", "que", "li", "desencaixava<i class=\"g\"> [descomponia]</i>", "la", "cara", "d’on", "el", "morrió", "havia", "lliscat,", "i", "les", "mans,", "obstinades<i class=\"g\"> [tossudes]</i>,", "continuaven", "gratant", "la", "fusta", "on", "va", "anar", "perdent", "fragments", "d’ungla", "fins", "que", "la", "petita", "veu", "tèbia,", "que", "també", "plorava,", "digué", "al", "seu", "costat:"]}, {"k": "d", "n": null, "t": ["—I", "la", "mare,", "Alba?"]}, {"k": "p", "n": null, "t": ["En", "Dídac", "l’havia", "seguida", "des", "de", "la", "resclosa,", "havia", "recorregut", "com", "ella", "els", "carrers", "visitats", "per", "la", "mort,", "havia", "saltat", "muntanyes", "de", "runa", "i,", "pel", "laberint", "dels", "carrerons,", "acabava", "de", "fer", "cap", "al", "seu", "cau<i class=\"g\"> [casa]</i>.", "Perquè", "vivia", "allí,", "al", "costat,", "amb", "la", "Margarida", "que,", "anys", "enrera,", "se’n", "va", "anar", "a", "servir", "a", "fora", "i", "va", "deixar-se", "prenyar<i class=\"g\"> [deixar-se deixar embarassada]</i>", "per", "un", "negre."]}, {"k": "p", "n": null, "t": ["L’Alba", "se", "li", "abraçà,", "el", "va", "prémer<i class=\"g\"> [estrényer]</i>", "contra", "seu", "amb", "un", "gest", "desesperat,", "però", "va", "interrompre", "el", "plor", "que", "encara", "li", "nuava<i class=\"g\"> [tapava]</i>", "la", "gola", "i", "es", "va", "anar", "redreçant,", "sostinguda", "pel", "cos", "infantil,", "de", "nou", "anys,", "que", "pidolava<i class=\"g\"> [demanava]</i>", "amb", "un", "somiqueig<i class=\"g\"> [plor suau]</i>:"]}, {"k": "d", "n": null, "t": ["—No", "s’ha", "mort,", "oi?"]}, {"k": "p", "n": 14, "t": ["I", "s’havia", "mort.", "La", "van", "trobar", "als", "peus", "del", "fogó<i class=\"g\"> [cuina de llenya]</i>,", "després", "d’haver", "penetrat", "a", "la", "casa", "per", "un", "forat", "del", "sostre,", "i", "encara", "tenia", "a", "les", "mans", "una", "cullera", "amb", "què", "devia", "estar", "a", "punt", "de", "remenar", "la", "pasta", "que", "es", "veia", "en", "una", "olla", "de", "terrissa,", "intacta."]}, {"k": "p", "n": null, "t": ["El", "noi", "va", "abraçar-se-li", "amb", "un", "renill<i class=\"g\"> [crit agut]</i>", "de", "bestiola", "i", "la", "cridava", "com", "si", "ella", "dormís", "i", "la", "volgués", "fer", "despertar,", "mentre", "l’Alba", "li", "amoixava<i class=\"g\"> [acariciava]</i>", "els", "cabells", "arrissats", "i", "el", "deixava", "desfogar<i class=\"g\"> [plorar sense límit]</i>,", "ara", "amb", "els", "ulls", "eixuts<i class=\"g\"> [secs]</i>,", "tot", "i", "que", "el", "cor", "se", "li", "inflava", "com", "si", "les", "llàgrimes", "brollessin<i class=\"g\"> [sortissin]</i>", "allí,", "en", "les", "clivelles<i class=\"g\"> [escletxes]</i>", "dels", "batecs", "arrítmics<i class=\"g\"> [desordenats]</i>."]}, {"k": "p", "n": null, "t": ["Després", "en", "Dídac", "va", "arrapar-se-li<i class=\"g\"> [agafar-se-li fort]</i>", "com", "un", "nàufrag", "que", "s’agafa", "en", "una", "fusta", "i", "li", "mullà", "les", "galtes", "amb", "el", "seu", "plor", "tot", "balbucejant<i class=\"g\"> [parlant amb dificultat]</i>", "mots", "sense", "sentit.", "Ella", "digué:"]}, {"k": "d", "n": null, "t": ["—Deuen", "haver", "matat", "tothom."]}, {"k": "p", "n": 15, "t": ["I", "quan", "li", "explicava", "allò", "dels", "avions,", "que", "ell", "no", "havia", "vist", "perquè", "era", "sota", "l’aigua,", "van", "sentir", "un", "inesperat", "refilet<i class=\"g\"> [cantet]</i>", "que", "els", "va", "fer", "girar", "cap", "a", "la", "finestra", "del", "pati,", "que", "conservava", "l’ampit<i class=\"g\"> [marxapeu]</i>,", "i,", "de", "seguida,", "van", "veure", "la", "gàbia,", "sencera,", "de", "l’ocell,", "que", "movia", "les", "ales."]}, {"k": "d", "n": null, "t": ["—La", "cadernera!<i class=\"g\"> [un ocell]</i>"]}, {"k": "p", "n": null, "t": ["En", "Dídac", "va", "desprendre", "les", "seves", "mans", "del", "coll", "de", "l’Alba", "i", "es", "va", "redreçar."]}, {"k": "d", "n": null, "t": ["—La", "Xica…"]}, {"k": "p", "n": null, "t": ["La", "noia,", "esperançada,", "es", "premia", "les", "mans", "contra", "els", "pits", "per", "tal", "d’aquietar", "el", "cor", "que", "gairebé", "li", "saltava."]}, {"k": "d", "n": null, "t": ["—No", "estem", "sols,", "Dídac,", "no", "estem", "sols!"]}, {"k": "p", "n": 16, "t": ["I", "hi", "estaven<i class=\"g\"> [sols]</i>.", "No", "havia", "quedat", "ningú", "de", "llur", "espècie,", "ni", "cap", "mamífer.", "Com", "van", "anar", "veient", "en", "deixar", "la", "casa", "i", "recórrer", "les", "runes,", "entre", "els", "cadàvers", "humans", "també", "n’hi", "havia", "de", "gossos,", "de", "gats", "i,", "al", "barri", "dels", "pagesos,", "de", "mules,", "de", "porcs,", "de", "conills", "que", "jeien", "als", "estables", "i", "als", "corrals.", "Havien", "quedat,", "però,", "les", "gallines,", "que", "escatainaven<i class=\"g\"> [grataven i picaven]</i>", "entre", "la", "terra", "de", "les", "tàpies,", "a", "trossos", "caigudes,", "o", "que", "s’enfilaven,", "esvalotades<i class=\"g\"> [alborotades]</i>,", "pels", "sortints", "de", "biga", "dreçats", "com", "peces", "d’un", "esquelet", "mal", "sepultat<i class=\"g\"> [enterrat]</i>.", "Tampoc", "no", "havien", "mort", "les", "mosques", "que", "borinaven<i class=\"g\"> [volaven fent soroll]</i>", "entorn", "de", "les", "víctimes", "patètiques<i class=\"g\"> [que fan pena]</i>", "i", "que", "ells", "no", "podien", "pas", "pensar", "a", "sebollir<i class=\"g\"> [enterrar]</i>;", "n’hi", "havia", "massa."]}, {"k": "p", "n": null, "t": ["Carrer", "rera", "carrer,", "d’un", "cap", "de", "vila", "a", "l’altre,", "l’Alba", "i", "el", "noi,", "agafats", "de", "la", "mà,", "van", "anar", "explorant", "un", "escenari", "que", "es", "repetia", "sense", "imaginació", "i", "pel", "qual,", "de", "tant", "en", "tant,", "deixaven", "sentir", "la", "crida", "de", "llurs", "veus", "tremoloses", "per", "si", "algú,", "agonitzant<i class=\"g\"> [morint-se]</i>,", "o", "simplement", "atrapat", "pels", "enderrocs,", "volia", "donar", "fe", "de", "vida.", "I", "sempre", "els", "contestava", "el", "silenci,", "només", "pertorbat<i class=\"g\"> [trencat]</i>", "pel", "xiulet", "dels", "brolladors<i class=\"g\"> [sortidors d’aigua]</i>", "que", "regaven", "el", "carrer."]}, {"k": "p", "n": 17, "t": ["I", "l’Alba", "s’estranyava", "de", "la", "forma", "en", "què", "havia", "tingut", "lloc", "la", "destrucció.", "Perquè", "a", "poc", "a", "poc", "va", "anar", "observant", "que", "amb", "escasses", "excepcions,", "on", "quedava", "un", "pany", "de", "mur<i class=\"g\"> [tros de paret]</i>", "erecte<i class=\"g\"> [dret]</i>", "o", "la", "tossa<i class=\"g\"> [munt]</i>", "d’una", "teulada", "que", "s’aguantava", "en", "equilibri", "inestable", "sobre", "el", "buit,", "l’acció", "que", "desféu", "les", "cases", "havia", "obrat<i class=\"g\"> [actuat]</i>", "uniformement;", "arreu,", "els", "baixos", "s’haurien", "salvat", "sense", "el", "pes", "de", "la", "caiguda", "dels", "pisos", "alts", "que", "esbotzà<i class=\"g\"> [trencà]</i>", "els", "sostres", "i", "els", "inundà", "desigualment", "de", "runa,", "segons", "l’alçada", "de", "l’edifici", "o", "la", "resistència", "dels", "trespols."]}, {"k": "p", "n": null, "t": ["Fins", "i", "tot", "als", "seus", "ulls", "inexperts,", "allò", "semblava", "el", "fet", "d’una", "vibració", "prou", "puixant<i class=\"g\"> [forta]</i>", "per", "esberlar<i class=\"g\"> [trencar]</i>", "les", "parets", "superiors", "i,", "doncs,", "abatre-les,", "i", "massa", "feble", "alhora,", "per", "somoure<i class=\"g\"> [moure]</i>", "els", "murs", "més", "pròxims", "als", "fonaments<i class=\"g\"> [la base]</i>,", "on", "l’ensulsiada<i class=\"g\"> [esfondrament]</i>", "havia", "estat", "l’efecte", "del", "material", "de", "sobre.", "Però,", "quina", "mena", "de", "vibració", "podia", "haver", "estat", "aquella", "que", "colpí", "les", "persones", "i", "les", "anorreà<i class=\"g\"> [destruí del tot]</i>", "amb", "tanta", "unanimitat<i class=\"g\"> [acord]</i>?", "I", "per", "què", "havia", "respectat", "els", "insectes", "i", "les", "aus?"]}, {"k": "p", "n": 18, "t": ["I", "les", "preguntes", "es", "van", "multiplicar", "quan", "desembocaren<i class=\"g\"> [van arribar]</i>", "a", "la", "carretera", "que", "travessava", "els", "ravals<i class=\"g\"> [barris de fora]</i>", "de", "Benaura", "i", "van", "veure", "els", "cotxes", "i", "els", "camions", "que", "devien", "haver-se", "immobilitzat", "en", "sec", "i", "darrera", "els", "parabrises", "dels", "quals", "hi", "havia", "tot", "de", "persones", "desconegudes", "que", "mai", "no", "es", "devien", "haver", "imaginat", "que", "moririen", "en", "aquell", "poble", "per", "a", "elles", "foraster<i class=\"g\"> [estranger]</i>."]}, {"k": "p", "n": null, "t": ["¿Que", "potser", "el", "fat<i class=\"g\"> [el destí]</i>", "de", "la", "vila", "havia", "estat", "compartit", "per", "les", "altres", "ciutats", "del", "país?", "¿Es", "trobaven", "davant", "una", "catàstrofe", "més", "intensa", "que", "no", "creien,", "total?", "El", "mateix", "Dídac", "es", "va", "fer", "ressò<i class=\"g\"> [va expressar]</i>", "de", "la", "seva", "angoixa", "en", "preguntar:"]}, {"k": "d", "n": null, "t": ["—A", "tot", "arreu", "deu", "haver", "estat", "igual,", "Alba?"]}, {"k": "p", "n": null, "t": ["Tenia", "la", "cara", "com", "escanyada<i class=\"g\"> [estrangulada]</i>", "per", "la", "por", "i", "la", "noia", "va", "adonar-se", "que", "el", "cos", "nu", "sagnava", "per", "tot", "de", "ditades<i class=\"g\"> [marques de dits]</i>", "vermelles,", "les", "esgarrinxades<i class=\"g\"> [ratllades]</i>", "que", "s’havia", "fet.", "I", "el", "seu", "també.", "Va", "dir:"]}, {"k": "d", "n": null, "t": ["—De", "seguida", "ho", "sabrem.", "De", "primer,", "però,", "anem", "a", "vestir-nos."]}, {"k": "p", "n": 19, "t": ["I", "van", "tornar", "a", "la", "plaça,", "on", "sota", "els", "porxos", "hi", "havia", "una", "botiga", "on", "venien", "robes", "de", "tota", "mena", "i", "a", "la", "qual", "es", "podia", "entrar", "per", "un", "dels", "aparadors<i class=\"g\"> [finestres grans de la botiga]</i>.", "Dins,", "l’amo,", "la", "dependenta<i class=\"g\"> [venedora]</i>", "i", "dues", "clientes", "ocupaven", "llocs", "gairebé", "simètrics", "a", "banda", "i", "banda", "del", "taulell,", "sobre", "el", "terra", "de", "rajols", "grocs,", "i", "al", "fons", "hi", "havia", "un", "gat", "blanc", "amb", "la", "closca", "partida", "per", "una", "llata<i class=\"g\"> [travesser de fusta]</i>."]}, {"k": "p", "n": null, "t": ["L’Alba", "va", "estirar", "uns", "pantalons", "per", "al", "noi,", "uns", "shorts", "per", "a", "ella,", "dues", "camises", "virolades<i class=\"g\"> [de colors]</i>", "i", "una", "tovallola.", "Es", "va", "treure", "el", "cassigall<i class=\"g\"> [tros de roba vella]</i>", "que", "li", "tapava", "malament", "el", "ventre", "i", "tots", "dos", "van", "rentar-se", "en", "un", "brollador", "que", "s’alçava", "entre", "dues", "pedres.", "Ni", "l’un", "ni", "l’altre", "no", "s’avergonyia", "de", "la", "seva", "nuesa,", "ell", "perquè", "era", "innocent", "i", "la", "noia", "perquè", "sempre", "havia", "estat", "honesta", "i", "a", "casa", "seva", "li", "havien", "ensenyat", "a", "no", "tenir", "hipocresia."]}, {"k": "p", "n": null, "t": ["Després", "van", "vestir-se", "amb", "la", "roba", "neta", "i", "es", "van", "calçar", "espardenyes<i class=\"g\"> [sabates de tela amb sola de corda]</i>", "d’una", "gran", "estesa", "que", "omplia", "aquells", "mateixos", "porxos,", "més", "avall,", "on", "l’espardenyer<i class=\"g\"> [el qui les fa]</i>", "sempre", "en", "penjava", "d’allò", "més", "en", "dos", "ferros", "que", "posava", "i", "treia", "cada", "dia."]}, {"k": "p", "n": 20, "t": ["I", "seguidament", "van", "penetrar", "a", "ca", "l’armer<i class=\"g\"> [botiga d’armes]</i>", "per", "un", "forat", "de", "la", "banda", "de", "darrera,", "on", "l’home", "i", "algú", "altre", "jeien", "sota", "la", "runa", "amb", "els", "peus", "cap", "a", "fora,", "submergits", "en", "un", "toll", "d’aigua,", "van", "agafar", "uns", "prismàtics<i class=\"g\"> [binocles]</i>", "i", "se’n", "van", "anar", "cap", "a", "un", "turó<i class=\"g\"> [muntanya petita]</i>", "dels", "afores,", "no", "pas", "més", "elevat", "que", "la", "casa", "més", "alta", "de", "la", "vila,", "on", "hi", "havia", "els", "dipòsits<i class=\"g\"> [dipòsits d’aigua]</i>,", "ara", "molt", "baixos", "de", "nivell,", "puix", "que", "l’aigua", "s’escapava", "per", "les", "esquerdes<i class=\"g\"> [trencaments]</i>", "i", "inundava", "els", "camps", "veïns."]}, {"k": "p", "n": null, "t": ["Des", "del", "cim,", "l’Alba", "va", "confirmar", "que", "el", "seu", "poble", "no", "havia", "estat", "escollit", "a", "l’atzar<i class=\"g\"> [per casualitat]</i>", "o", "especialment", "afavorit.", "A", "quatre", "metres", "de", "distància,", "el", "poble", "veí,", "que", "de", "fet", "era", "a", "sis", "quilòmetres,", "s’havia", "convertit", "també", "en", "un", "laberint", "d’enderrocs.", "I", "més", "lluny,", "a", "dotze", "quilòmetres,", "encara", "va", "poder", "veure,", "si", "bé", "amb", "no", "tanta", "precisió,", "l’antiga", "colònia", "fabril<i class=\"g\"> [barri de fàbriques]</i>", "que", "amb", "els", "anys", "s’havia", "transformat", "en", "una", "vila", "gran.", "Darrerament", "hi", "construïren", "un", "modest", "gratacels<i class=\"g\"> [edifici molt alt]</i>,", "de", "sis", "pisos,", "i", "també", "hi", "havia", "la", "torre", "del", "campanar;", "ara,", "però", "no", "hi", "eren,", "i", "cap", "teulada", "no", "brillava", "sota", "el", "sol."]}, {"k": "p", "n": null, "t": ["En", "Dídac,", "que", "era", "al", "seu", "costat,", "va", "dir", "amb", "la", "veu", "molt", "prima:"]}, {"k": "d", "n": null, "t": ["—No", "hi", "ha", "ningú,", "Alba?"]}, {"k": "p", "n": null, "t": ["Ella", "va", "abaixar", "els", "prismàtics", "i", "li", "va", "estrènyer", "la", "mà."]}, {"k": "d", "n": null, "t": ["—No,", "Dídac,", "no", "hi", "ha", "ningú."]}, {"k": "p", "n": 21, "t": ["I", "al", "cap", "de", "vint", "minuts", "ja", "sabien", "també", "que", "els", "telèfons", "no", "funcionaven,", "que", "no", "hi", "havia", "electricitat", "i", "que", "les", "estacions", "de", "ràdio", "havien", "emmudit<i class=\"g\"> [callat]</i>,", "puix", "que", "cap", "d’elles,", "del", "país", "o", "estrangera,", "no", "acudí", "a", "la", "cita", "de", "les", "busques", "del", "transistor", "que", "van", "trobar", "en", "un", "racó", "de", "dormitori", "d’una", "casa", "del", "Carrer", "Ample,", "on", "tot", "just", "s’havien", "salvat", "una", "tauleta", "de", "nit", "i", "l’aparell."]}, {"k": "p", "n": null, "t": ["En", "Dídac,", "que", "cada", "cop", "feia", "una", "cara", "més", "trasmudada<i class=\"g\"> [canviada, desfeta]</i>,", "gemegà<i class=\"g\"> [ploriquejà]</i>:"]}, {"k": "d", "n": null, "t": ["—Què", "farem,", "ara,", "Alba?"]}, {"k": "p", "n": null, "t": ["Ella", "va", "passar-li", "el", "braç", "per", "l’espatlla", "amb", "un", "gest", "aconhortador<i class=\"g\"> [que consola]</i>", "i,", "sense", "abandonar", "la", "petita", "ràdio", "que", "pensava", "endur-se,", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Ens", "en", "sortirem,", "Dídac;", "no", "et", "desanimis."]}, {"k": "d", "n": null, "t": ["—I", "què", "podem", "fer,", "tots", "sols?"]}, {"k": "d", "n": null, "t": ["—Moltes", "coses.", "Per", "començar,", "dinarem."]}, {"k": "p", "n": null, "t": ["No", "tenien", "gana,", "però", "l’Alba", "sabia", "que", "els", "esperava", "una", "jornada", "molt", "dura,", "i", "estava", "disposada", "a", "lluitar;", "sempre", "havia", "estat", "una", "noia", "pugnaç<i class=\"g\"> [que lluita]</i>."]}, {"k": "p", "n": 22, "t": ["I", "van", "dinar", "en", "una", "botiga", "de", "queviures<i class=\"g\"> [que ven menjar]</i>", "de", "la", "cantonada", "del", "Carrer", "Major,", "entre", "les", "lleixes<i class=\"g\"> [prestatges]</i>", "plenes", "de", "pots", "i", "de", "llaunes", "de", "conserves", "i", "sota", "una", "vara<i class=\"g\"> [barra]</i>", "llarga,", "carregada", "de", "pernils<i class=\"g\"> [cuixots de porc curats]</i>", "i", "de", "moltes", "menes", "d’embotits,", "que", "per", "un", "extrem", "s’havia", "després", "del", "seu", "suport", "i", "penjava", "sobre", "les", "balances<i class=\"g\"> [bàscules]</i>."]}, {"k": "p", "n": null, "t": ["Menjaven", "a", "poc", "a", "poc,", "per", "obligació,", "i", "les", "mossades<i class=\"g\"> [queixalades]</i>", "se’ls", "entretenien", "per", "la", "boca,", "els", "calia", "donar", "grans", "cops", "de", "coll", "per", "empassar-se-les,", "fins", "i", "tot", "quan", "obriren", "una", "ampolla", "d’aigua", "mineral", "per", "facilitar", "la", "deglució<i class=\"g\"> [l’acte d’empassar]</i>.", "Tots", "dos", "tenien", "l’estómac", "regirat<i class=\"g\"> [remogut]</i>", "i", "el", "cor", "petit."]}, {"k": "p", "n": null, "t": ["A", "l’Alba,", "ara", "que", "s’havia", "concedit", "un", "moment", "de", "descans,", "l’enquimerava<i class=\"g\"> [amoïnava]</i>,", "sobretot,", "allò", "que", "sovint", "havia", "sentit", "dir", "a", "la", "gent", "del", "poble:", "que,", "després", "de", "guerres", "i", "malvestats<i class=\"g\"> [desgràcies]</i>,", "sempre", "hi", "ha", "epidèmies<i class=\"g\"> [malalties que s’estenen]</i>", "de", "grip,", "de", "tifus,", "potser", "de", "còlera…"]}, {"k": "p", "n": null, "t": ["Els", "morts,", "reflexionà", "aleshores.", "A", "Benaura", "hi", "havia", "més", "de", "cinc", "mil", "cadàvers,", "una", "bona", "part", "d’ells", "sense", "enterrar,", "i", "s’anirien", "podrint,", "fermentant<i class=\"g\"> [descomponent]</i>;", "durant", "dies", "i", "dies,", "mesos", "i", "mesos,", "l’aire", "estaria", "impregnat", "de", "la", "fortor", "de", "les", "carcasses<i class=\"g\"> [cossos morts]</i>,", "saturat", "de", "gèrmens", "pestífers<i class=\"g\"> [que porten la pesta]</i>", "que", "ells", "inhalarien<i class=\"g\"> [respirarien]</i>", "si", "no", "es", "decidien", "a", "fugir", "ben", "lluny", "dels", "indrets", "habitats,", "puix", "que", "a", "tot", "arreu", "devia", "ser", "igual."]}, {"k": "p", "n": 23, "t": ["I", "l’Alba", "va", "agafar", "un", "tros", "de", "paper", "d’estrassa<i class=\"g\"> [paper rugós]</i>", "i", "un", "cap", "de", "llapis", "que", "trobà", "al", "taulell", "i", "començà", "a", "escriure", "amb", "l’esquena", "repenjada<i class=\"g\"> [recolzada]</i>", "contra", "la", "paret.", "En", "Dídac", "li", "va", "preguntar:"]}, {"k": "d", "n": null, "t": ["—Què", "apuntes?"]}, {"k": "d", "n": null, "t": ["—Faig", "una", "llista", "de", "coses.", "Perquè", "ens", "n’hem", "d’anar."]}, {"k": "d", "n": null, "t": ["—On?"]}, {"k": "d", "n": null, "t": ["—Lluny.", "Al", "bosc."]}, {"k": "p", "n": null, "t": ["Era", "el", "lloc", "més", "indicat.", "Començava", "a", "cinc", "quilòmetres", "del", "poble", "i", "s’estenia,", "quasi", "planejant<i class=\"g\"> [pujant molt suaument]</i>,", "cap", "a", "les", "muntanyes", "de", "darrera,", "on", "els", "arbres", "cedien", "l’espai", "a", "la", "pedra.", "Hi", "havia", "estat", "dues", "vegades,", "d’excursió,", "i", "recordava", "que", "hi", "havia", "un", "rierol.", "Hi", "tindrien", "l’aigua", "assegurada,", "doncs,", "per", "tot", "el", "temps", "que", "calgués,", "potser", "dos", "o", "tres", "anys."]}, {"k": "d", "n": null, "t": ["—Allí", "estarem", "segurs.", "Entre", "els", "morts", "no", "s’hi", "pot", "viure,", "saps?"]}, {"k": "d", "n": null, "t": ["—Agafarem", "un", "cotxe,", "per", "anar-hi?"]}, {"k": "d", "n": null, "t": ["—Si", "el", "podem", "engegar", "rai…", "En", "Dídac", "es", "va", "animar:"]}, {"k": "d", "n": null, "t": ["—Jo", "en", "sé.", "Ho", "he", "vist", "fer", "molts", "cops", "al", "garatge", "d’en", "Josep,", "sota", "casa."]}, {"k": "p", "n": 24, "t": ["I,", "havent", "dinat,", "van", "tornar", "a", "la", "carretera,", "van", "treure", "el", "cadàver", "d’una", "dona", "de", "darrera", "el", "volant", "d’un", "Chevrolet", "i", "en", "Dídac", "s’enfilà", "al", "cotxe", "per", "tal", "d’engegar-lo.", "Però", "ja", "ho", "estava.", "Ho", "estaven", "tots", "i,", "a", "desgrat", "d’això,", "no", "funcionaven.", "El", "noi", "s’admirava:"]}, {"k": "d", "n": null, "t": ["—Sí", "que", "és", "estrany!", "Jo", "ho", "faig", "bé…"]}, {"k": "d", "n": null, "t": ["—Potser", "els", "avions", "deuen", "haver", "espatllat", "els", "motors."]}, {"k": "d", "n": null, "t": ["—Si", "sabia", "una", "mica", "més", "de", "mecànica…", "Sé", "on", "hi", "ha", "un", "llibre."]}, {"k": "p", "n": null, "t": ["Però", "no", "es", "podien", "entretenir,", "perquè", "l’Alba", "volia", "arribar", "al", "bosc", "aquella", "nit", "i", "ja", "eren", "les", "tres", "de", "la", "tarda.", "Digué:"]}, {"k": "d", "n": null, "t": ["—Quan", "veníem", "cap", "aquí", "he", "vist", "dos", "carrets", "de", "mà", "al", "magatzem", "del", "mestre", "d’obres;", "ens", "serviran."]}, {"k": "p", "n": null, "t": ["En", "Dídac", "va", "deixar", "els", "cotxes", "amb", "recança", "i", "la", "va", "seguir."]}, {"k": "p", "n": 25, "t": ["I", "van", "treure", "d’entre", "les", "runes", "els", "dos", "carretons,", "que", "havien", "servit", "per", "a", "transportar", "taulons", "i", "materials", "de", "paleta,", "i", "es", "van", "dirigir", "en", "primer", "lloc", "a", "la", "ferreteria", "més", "gran", "de", "Benaura,", "un", "local", "que", "no", "tenia", "pisos", "damunt", "i", "tot", "just", "havia", "perdut", "la", "teulada", "i", "un", "mur."]}, {"k": "p", "n": null, "t": ["Amb", "cordes,", "van", "fer", "un", "reixat", "a", "la", "banda", "de", "darrera", "i", "a", "la", "banda", "de", "davant", "dels", "petits", "vehicles", "de", "dues", "rodes", "perquè", "no", "caigués", "res", "i", "van", "carregar-hi", "dues", "galledes,", "dues", "serres,", "una", "aixada,", "un", "caveguet,", "dos", "martells", "i", "tot", "de", "claus;", "unes", "paelles,", "unes", "graelles,", "dues", "olles,", "dos", "pots,", "quatre", "gots,", "sis", "plats,", "tot", "d’alumini,", "coberts", "d’acer", "inoxidable", "i", "ganivets", "i", "tisores.", "Al", "darrer", "moment,", "hi", "van", "afegir", "dues", "destrals."]}, {"k": "p", "n": 26, "t": ["I", "a", "la", "caserna", "de", "la", "guàrdia", "civil,", "entre", "el", "riu", "i", "el", "cementiri,", "un", "casalot", "gran", "de", "planta", "i", "pis", "on", "hi", "havia", "un", "forat", "que,", "des", "del", "pati,", "els", "va", "menar", "a", "l’armeria,", "van", "apoderar-se", "de", "dos", "màusers", "i", "de", "dues", "armes", "curtes,", "però", "després", "van", "tenir", "molta", "feina", "a", "trobar", "les", "municions,", "que", "eren", "enterrades", "sota", "un", "envà,", "darrera", "el", "despatx", "on", "el", "tinent", "s’havia", "quedat", "amb", "el", "cap", "sobre", "els", "braços", "repenjats", "a", "la", "taula,", "com", "si", "dormís."]}, {"k": "p", "n": 27, "t": ["I", "a", "la", "botiga", "de", "queviures,", "on", "van", "tornar", "aleshores,", "van", "recollir", "conserves", "de", "tota", "mena,", "dos", "pernils,", "un", "cabàs", "d’embotits,", "sis", "formatges,", "una", "caixeta", "de", "sabó,", "llet", "en", "pols,", "melmelades,", "ampolles", "de", "licor,", "oli,", "sal", "i", "fruita.", "També", "es", "van", "endur", "el", "llapis", "amb", "que", "l’Alba", "havia", "fet", "la", "seva", "llista,", "un", "bolígraf", "que", "els", "sortí", "d’un", "calaix", "i", "un", "grapat", "de", "bosses", "de", "plàstic."]}, {"k": "p", "n": 28, "t": ["I", "l’estació", "següent", "fou", "la", "farmàcia", "vella,", "a", "la", "qual", "van", "haver", "de", "despenjar-se", "pel", "sostre", "i", "no", "sense", "perill", "de", "quedar", "sepultats,", "per", "tal", "de", "recollir,", "indiscriminadament,", "tot", "de", "medecines", "que", "després", "l’Alba", "va", "dir", "que", "ja", "estudiaria", "amb", "l’ajut", "d’un", "receptari", "que", "va", "descobrir", "a", "l’armariet", "de", "la", "rebotiga,", "on", "també", "hi", "havia", "un", "diccionari", "de", "medicina,", "gruixut", "i", "ple", "d’il·lustracions."]}, {"k": "p", "n": 29, "t": ["I", "de", "pas", "cap", "a", "la", "botiga", "d’electrodomèstics,", "se’ls", "acudí", "d’entrar", "a", "l’estanc,", "per", "davant", "del", "qual", "passaven,", "on", "van", "fer", "un", "arreplec", "previsor", "de", "capses", "de", "llumins", "i", "d’encenedors", "i", "van", "omplir", "dues", "bosses", "ben", "plenes", "de", "paquets", "de", "tabac,", "perquè", "l’Alba", "sabia", "que", "el", "fum", "allunya", "els", "insectes,", "i", "al", "bosc", "n’hi", "hauria.", "També", "aquí", "van", "arreplegar", "un", "altre", "bolígraf."]}, {"k": "p", "n": 30, "t": ["I", "a", "l’establiment", "d’electrodomèstics", "no", "hi", "van", "poder", "entrar", "de", "cap", "de", "les", "maneres,", "car", "era", "sota", "una", "de", "les", "cases", "més", "altes", "de", "Benaura", "i", "estava", "massa", "enrunat,", "però", "no", "gaire", "lluny", "hi", "havia", "una", "fanaleria", "que", "els", "va", "permetre", "de", "proveir-se", "de", "llanternes", "elèctriques", "de", "taula", "i", "de", "butxaca", "i", "d’un", "grapat", "de", "piles", "de", "recanvi", "que", "entaforaren", "en", "un", "altre", "sac", "de", "plàstic."]}, {"k": "p", "n": 31, "t": ["I", "se’n", "van", "anar", "aleshores", "a", "la", "botiga", "de", "roba", "on", "hores", "enrera", "s’havien", "vestit", "i,", "de", "les", "lleixes", "ben", "curulles,", "van", "anar", "estirant", "tot", "allò", "que", "necessitarien:", "mantes,", "samarretes,", "bragues,", "calçotets,", "camises,", "mitjons,", "mocadors,", "pantalons,", "jerseis,", "dues", "jaquetes,", "un", "impermeable", "i", "una", "gavardina", "per", "cap…", "Fora,", "van", "agafar", "més", "calçat", "de", "l’espardenyeria", "i", "dos", "parells", "de", "botes", "d’aigua."]}, {"k": "p", "n": 32, "t": ["I", "llavors", "els", "carrets", "ja", "eren", "tan", "plens", "que", "en", "Dídac,", "tot", "i", "que", "pels", "seus", "anys", "era", "un", "noi", "robust,", "no", "podia", "arrossegar-ne", "cap.", "Amb", "l’Alba", "entre", "les", "vares,", "doncs,", "van", "anar", "portant-los", "l’un", "darrera", "l’altre", "a", "la", "sortida", "del", "poble,", "on", "els", "van", "deixar", "per", "anar-se’n", "a", "buscar", "aquell", "llibre", "de", "mecànica.", "Però", "pel", "camí", "en", "Dídac", "digué:"]}, {"k": "d", "n": null, "t": ["—També", "vull", "la", "Xica."]}, {"k": "p", "n": null, "t": ["La", "noia,", "que", "temia", "que", "es", "tornés", "a", "afectar", "si", "veia", "de", "nou", "la", "seva", "mare,", "aprofità", "que", "ja", "es", "feia", "fosc", "per", "contestar-li:"]}, {"k": "d", "n": null, "t": ["—És", "molt", "tard,", "Dídac…", "Si", "de", "cas,", "per", "guanyar", "temps,", "farem", "una", "cosa:", "tu", "vas", "a", "buscar", "el", "llibre", "i", "jo", "la", "Xica."]}, {"k": "p", "n": 33, "t": ["I", "d’aquesta", "manera", "l’Alba", "se’n", "va", "poder", "anar", "tota", "sola", "al", "veïnat", "on", "havia", "viscut", "sempre", "i", "on", "ara", "reposaven", "els", "seus."]}, {"k": "p", "n": null, "t": ["Va", "agafar", "la", "gàbia", "on", "la", "Xica", "ja", "s’endormiscava,", "va", "fregar", "la", "galta", "freda", "de", "la", "Margarida", "a", "tall", "de", "comiat", "i,", "en", "sortir,", "féu", "una", "pausa", "davant", "la", "porta", "de", "la", "llar", "perduda.", "Va", "aplanar", "suaument", "la", "mà", "contra", "el", "cancell,", "com", "si", "l’acariciés,", "i", "nuada", "per", "un", "sentiment", "de", "tendresa,", "de", "recança,", "mormolà:"]}, {"k": "d", "n": null, "t": ["—Adéu,", "estimats…"]}, {"k": "p", "n": 34, "t": ["I", "després", "d’haver", "reordenat", "la", "càrrega,", "que", "ho", "necessitava,", "prop", "de", "les", "vuit", "van", "emprendre", "el", "camí", "cap", "al", "bosc,", "on", "no", "arribarien", "aquella", "nit,", "car", "era", "un", "camí", "de", "carro", "amb", "tot", "de", "roderes,", "en", "les", "quals,", "durant", "les", "tres", "hores", "següents,", "van", "enfonsar-se", "més", "d’un", "cop.", "Ella", "davant,", "estirant,", "i", "en", "Dídac", "darrera,", "empenyent,", "van", "anar", "avançant", "successivament", "els", "carrets", "de", "quilòmetre", "en", "quilòmetre", "per", "tal", "d’allunyar-los", "tots", "dos", "del", "poble,", "on", "ni", "l’Alba", "ni", "el", "noi", "no", "volien", "tornar."]}, {"k": "p", "n": null, "t": ["Amb", "la", "nit,", "el", "cel", "s’havia", "encès", "en", "dos", "indrets", "distints,", "on", "devien", "cremar", "pobles,", "i", "allò", "feia", "més", "feréstega", "la", "fosca", "per", "la", "qual", "progressaven", "en", "silenci,", "concentrats", "en", "un", "esforç", "tan", "insostenible", "que,", "a", "la", "fi,", "cap", "a", "les", "onze,", "els", "músculs,", "rebels", "i", "massa", "adolorits", "per", "respondre", "a", "la", "voluntat,", "els", "obligaren", "a", "aturar-se", "al", "peu", "d’un", "turó", "on,", "sota", "uns", "quants", "arbres,", "hi", "havia", "una", "clapa", "d’herba."]}, {"k": "p", "n": null, "t": ["En", "aquell", "moment,", "eren", "a", "tres", "quilòmetres", "de", "Benaura."]}, {"k": "p", "n": 35, "t": ["I", "asseguts", "en", "una", "riba,", "amb", "els", "peus", "nus", "i", "encetats", "d’haver", "trescat", "per", "les", "runes,", "van", "menjar", "formatge", "i", "pomes", "dels", "aliments", "que", "portaven,", "i", "en", "Dídac", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—¿Tu", "creus", "que", "ha", "estat", "un", "càstig", "de", "Déu,", "tot", "això,", "Alba?"]}, {"k": "d", "n": null, "t": ["—És", "clar", "que", "no,", "Dídac!", "D’on", "l’has", "treta,", "aquesta", "idea?"]}, {"k": "d", "n": null, "t": ["—Com", "que", "de", "vegades,", "a", "la", "trona,", "el", "capellà", "deia", "que", "en", "aquest", "poble", "hi", "havia", "molts", "pecadors", "i", "que", "Déu", "els", "castigaria…"]}, {"k": "d", "n": null, "t": ["—Això,", "predicava?"]}, {"k": "d", "n": null, "t": ["—Sí.", "Tu,", "com", "que", "no", "anaves", "a", "missa…", "Per", "què", "no", "hi", "anàveu,", "vosaltres?"]}, {"k": "p", "n": null, "t": ["L’Alba,", "el", "pare", "de", "la", "qual", "fins", "i", "tot", "havia", "fet", "presó", "sense", "haver", "assassinat,", "robat", "o", "estafat", "mai", "ningú,", "va", "contestar-li:"]}, {"k": "d", "n": null, "t": ["—Potser", "per", "això,", "Dídac,", "per", "no", "haver", "de", "sentir", "aquestes", "prèdiques."]}, {"k": "d", "n": null, "t": ["—Què", "vols", "dir?"]}, {"k": "d", "n": null, "t": ["—Que", "no", "pot", "ser", "que", "tu", "i", "jo", "siguem", "els", "únics", "justos,", "Dídac."]}, {"k": "p", "n": null, "t": ["El", "noi", "va", "callar,", "pensarós."]}, {"k": "p", "n": 36, "t": ["I", "van", "estendre", "una", "manta", "a", "frec", "del", "marge,", "on", "la", "terra", "era", "plana", "sota", "l’herbei,", "es", "van", "gitar", "l’un", "al", "costat", "de", "l’altre", "i", "es", "van", "tapar", "amb", "una", "altra", "manta", "per", "tal", "de", "protegir-se", "de", "la", "fresca", "de", "la", "nit.", "Però", "a", "l’Alba", "li", "costava", "d’adormir-se.", "Dintre", "seu", "sordejava", "un", "dolor", "punyent", "que,", "ara,", "la", "trobava", "sense", "resistències", "i", "l’obligava", "a", "preguntar-se", "què", "pretenia", "amb", "aquella", "idea", "d’anar-se’n", "al", "bosc", "i", "si", "no", "era", "ridícul", "que", "ella,", "una", "noia,", "volgués", "continuar", "vivint", "quan", "tothom", "s’havia", "mort", "i", "no", "l’esperava", "cap", "futur."]}, {"k": "p", "n": null, "t": ["Cap", "de", "les", "seves", "il·lusions", "d’adolescent", "no", "es", "podria", "realitzar", "en", "un", "món", "buit,", "en", "la", "soledat.", "Estudis,", "diversions,", "amors…", "Tot", "això", "havia", "estat", "anorreat", "com", "les", "cases", "i", "les", "persones.", "Només", "entre", "elles", "tenia", "sentit.", "Si", "cap", "accident", "o", "cap", "malura", "no", "l’abatien,", "es", "faria", "gran,", "es", "faria", "vella,", "sense", "haver", "viscut", "de", "debò,", "aclaparada", "per", "la", "tristor", "d’una", "lluita", "diària", "i", "no", "compensada", "per", "una", "existència", "que", "ja", "li", "pesava", "tant", "com", "les", "cames,", "els", "braços,", "les", "parpelles", "que", "es", "tancaven", "sense", "apressar", "la", "son."]}, {"k": "p", "n": null, "t": ["Però", "després", "va", "pensar", "que", "no", "hi", "havia", "cap", "feina", "tan", "ben", "feta", "que", "fos", "perfecta.", "No", "era", "possible", "que,", "entre", "tants", "milions", "de", "persones,", "només", "se’ls", "hagués", "estalviats", "a", "ella", "i", "a", "en", "Dídac.", "En", "algun", "lloc", "hi", "havia", "d’haver", "altra", "gent,", "poca", "o", "molta,", "i", "la", "buscaria", "de", "seguida", "que", "li", "semblés", "prou", "segur", "de", "recórrer,", "sense", "dany,", "un", "domini", "que", "ara,", "provisionalment,", "era", "dels", "morts…"]}, {"k": "p", "n": 37, "t": ["I", "en", "adormir-se", "van", "començar", "a", "turmentar-la", "tot", "de", "malsons", "recurrents", "en", "els", "quals", "s’enfonsava", "tot", "i", "que", "una", "part", "d’ella,", "que", "maldava", "per", "escapar-se’n,", "sabia", "que", "no", "eren", "reals,", "que", "la", "realitat", "era", "allò,", "aquell", "jaç", "sobre", "la", "terra", "dura", "i", "poc", "familiar,", "no", "pas", "la", "fugida", "desarticulada", "davant", "l’escamot", "d’ombres", "que", "l’encalçava."]}, {"k": "p", "n": null, "t": ["Va", "despertar-la", "el", "propi", "gemec,", "però", "no", "la", "despertà", "prou", "perquè", "no", "caigués", "altre", "cop", "entre", "els", "persecutors,", "sinó", "que", "ara", "s’havien", "metamorfosat", "en", "tot", "d’homes", "i", "de", "dones", "com", "ella", "que", "l’empenyien", "cap", "als", "aiguamolls", "on", "se", "li", "enganxaven", "els", "peus", "i,", "des", "del", "fons,", "algú", "l’estirava", "cap", "a", "un", "reialme", "interior,", "subterrani."]}, {"k": "p", "n": null, "t": ["Una", "segona", "mutació", "va", "traslladar-la", "a", "la", "platja", "plena", "de", "cadàvers,", "de", "ferits", "i", "de", "moribunds,", "que", "alçaven", "les", "mans", "i", "se", "li", "arrapaven", "entre", "un", "gran", "rebombori", "d’objectes", "invisibles", "i", "de", "crits", "metàl·lics,", "mentre", "les", "aigües", "que", "pujaven", "impetuosament", "de", "l’abisme", "l’embolcallaven", "amb", "una", "alenada", "fètida."]}, {"k": "p", "n": null, "t": ["En", "allargar", "la", "mà", "amb", "un", "gest", "de", "rebuig,", "va", "ensopegar", "amb", "un", "cos", "dens", "i", "aquàtic,", "l’onada", "que", "es", "movia.", "Però", "això", "havia", "estat", "en", "el", "món", "del", "somni;", "ací,", "al", "camp,", "quan", "obrí", "els", "ulls", "i", "parpellejà,", "la", "celístia,", "que", "ja", "evocava", "l’aurora,", "li", "va", "deixar", "veure", "que", "el", "cos", "que", "sentia", "contra", "el", "seu", "era", "el", "d’en", "Dídac.", "El", "noi,", "que", "s’havia", "anat", "desplaçant", "sota", "la", "manta,", "bleixava", "amb", "una", "respiració", "tranquil·la,", "tan", "arraulit", "a", "la", "vora", "d’ella", "que", "les", "cames", "la", "fregaven", "i", "una", "mà,", "necessitada", "d’assegurar-se", "una", "presència", "amical,", "l’abraçava", "amb", "el", "palmell", "obert", "sobre", "els", "pits", "que", "fugien", "de", "la", "camisa", "descordada."]}, {"k": "p", "n": null, "t": ["L’Alba", "va", "tornar", "a", "adormir-se", "immediatament,", "ara", "sense", "malsons."]}, {"k": "p", "n": 38, "t": ["I", "ja", "era", "migdia", "de", "l’endemà", "quan", "van", "arribar", "a", "la", "llinda", "del", "bosc", "amb", "el", "darrer", "carretó", "i", "s’endinsaren", "en", "la", "verdura", "sense", "perdre", "de", "vista", "el", "rierol", "que", "el", "travessava", "des", "de", "les", "muntanyes.", "No", "feia", "gens", "de", "vent,", "però", "allí,", "entre", "els", "arbres", "que", "s’anaven", "espesseint", "sobre", "una", "terra", "de", "pinassa,", "es", "respirava", "una", "atmosfera", "fresca,", "lleugerament", "humida,", "plena", "de", "sentors", "vegetals,", "d’humus", "indestorbat", "des", "de", "la", "tardor", "passada,", "quan", "hi", "acudiren", "els", "darrers", "boletaires."]}, {"k": "p", "n": null, "t": ["Hi", "havia", "menudes", "clarianes", "assolellades", "i,", "ara", "i", "adés,", "pendents", "abruptes,", "sobtats,", "que", "enfonsaven", "el", "torrent", "i,", "a", "ells,", "els", "forçaven", "a", "enfilar-se", "de", "quatre", "grapes,", "però", "en", "conjunt", "la", "pujada", "era", "planera,", "suau,", "animada,", "sovint,", "pel", "cant", "d’algun", "ocell", "que", "feia", "aturar", "en", "Dídac", "amb", "una", "pregunta:"]}, {"k": "d", "n": null, "t": ["—Què", "és,", "Alba?", "Un", "canari?"]}, {"k": "d", "n": null, "t": ["—No", "n’hi", "ha,", "aquí.", "Potser", "un", "rossinyol…"]}, {"k": "d", "n": null, "t": ["—N’agafarem", "un?"]}, {"k": "d", "n": null, "t": ["—No,", "Dídac.", "Els", "ocells", "són", "més", "feliços", "volant", "que", "engabiats."]}, {"k": "d", "n": null, "t": ["—No", "és", "feliç,", "doncs,", "la", "Xica?"]}, {"k": "d", "n": null, "t": ["—Em", "penso", "que", "no."]}, {"k": "p", "n": null, "t": ["I", "el", "noi", "rumiava", "aquesta", "resposta", "i", "d’altres", "respostes", "que", "el", "desconcertaven", "una", "mica."]}, {"k": "p", "n": 39, "t": ["I", "al", "cap", "de", "molta", "estona,", "van", "desembocar", "davant", "d’un", "replà", "alt,", "de", "terra,", "potser", "a", "dos-cents", "metres", "de", "les", "roques,", "on", "el", "rierol", "queia", "amb", "una", "petita", "cascada", "transparent", "i", "prima,", "sota", "la", "qual", "el", "llit", "del", "torrent", "s’eixamplava", "entre", "els", "matolls", "i", "les", "alzineres", "que", "havien", "anat", "substituint", "els", "pins.", "Tots", "dos", "es", "van", "extasiar,", "i", "en", "Dídac", "digué:"]}, {"k": "d", "n": null, "t": ["—Oi,", "que", "bonic!", "Aquí", "sí", "que", "ens", "hi", "podríem", "quedar,", "oi,", "Alba?"]}, {"k": "p", "n": null, "t": ["La", "noia", "va", "mirar", "el", "marge", "cosit", "de", "matarrades", "que", "penjaven", "entre", "les", "arrels", "dels", "arbres", "de", "damunt", "i", "contra", "el", "qual,", "un", "cop", "netejat,", "seria", "relativament", "fàcil", "de", "construir", "una", "barraca,", "però", "el", "pendent", "de", "sobre", "potser", "la", "faria", "perillar", "en", "dies", "d’aiguat…"]}, {"k": "d", "n": null, "t": ["—No", "ho", "sé.", "Mirarem", "una", "mica", "més.", "Ara,", "però,", "ens", "banyarem", "i", "dinarem."]}, {"k": "p", "n": 40, "t": ["I,", "nus,", "van", "endinsar-se", "en", "l’aigua", "que", "només", "els", "arribava", "al", "tou", "de", "la", "cama,", "i", "l’Alba", "es", "va", "asseure", "per", "xopar-se", "tot", "el", "cos", "cobert", "de", "suor", "fins", "que", "en", "Dídac,", "que", "s’havia", "posat", "sota", "la", "cascada,", "baixà", "xipollejant", "i", "es", "va", "estirar", "al", "seu", "davant,", "amb", "el", "cap", "alçat.", "Es", "va", "quedar", "quiet,", "mirant", "com", "ella", "es", "rentava", "les", "cuixes", "i,", "al", "cap", "d’un", "moment,", "va", "preguntar-li:"]}, {"k": "d", "n": null, "t": ["—Com", "és", "que", "les", "noies", "sou", "diferents?"]}, {"k": "p", "n": null, "t": ["L’Alba", "li", "va", "somriure", "en", "adonar-se", "que", "les", "seves", "pròpies", "paraules", "el", "torbaven", "i", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Si", "tots", "fóssim", "iguals,", "no", "hi", "hauria", "ni", "homes", "ni", "dones."]}, {"k": "d", "n": null, "t": ["—I", "a", "tu", "t’agrada", "de", "ser", "una", "noia?"]}, {"k": "p", "n": null, "t": ["Ella,", "ara,", "va", "riure."]}, {"k": "d", "n": null, "t": ["—Sí,", "Dídac.", "Com", "a", "tu", "també", "t’agradarà", "de", "ser", "un", "home."]}, {"k": "p", "n": null, "t": ["El", "noi", "va", "assentir", "i", "tornà", "a", "fitar-la."]}, {"k": "d", "n": null, "t": ["—No", "et", "fa", "res", "que", "et", "pregunti", "coses?"]}, {"k": "p", "n": null, "t": ["L’Alba,", "que", "sempre", "havia", "obtingut", "respostes", "franques", "i", "honestes", "de", "casa", "seva,", "el", "tranquil·litzà:"]}, {"k": "d", "n": null, "t": ["—No,", "Dídac;", "em", "pots", "preguntar", "tot", "el", "que", "vulguis."]}, {"k": "p", "n": 41, "t": ["I", "aquella", "tarda,", "quan", "ja", "havien", "menjat", "i", "reposat,", "van", "descobrir", "una", "cova", "no", "gaire", "lluny", "de", "la", "cascada,", "i", "tots", "dos", "se’n", "van", "alegrar,", "puix", "que", "això", "els", "estalviaria", "d’haver", "de", "fer", "una", "barraca", "amb", "troncs", "d’arbre.", "Era", "un", "forat", "prou", "alt", "perquè", "no", "s’haguessin", "d’ajupir", "i", "d’uns", "dos", "metres", "i", "mig", "de", "fondària,", "on", "fins", "i", "tot", "hi", "havia", "una", "mena", "de", "banc,", "una", "llosa", "plana", "encastada", "en", "dues", "pedres,", "que", "indicava", "ben", "clarament", "una", "ocupació", "anterior,", "confirmada", "per", "l’enfosquiment", "del", "sostre", "a", "conseqüència", "d’algun", "foc", "del", "qual", "ja", "no", "quedava", "cap", "rastre;", "potser", "era", "un", "refugi", "de", "llenyataires", "o", "de", "caçadors."]}, {"k": "p", "n": null, "t": ["L’Alba", "s’ho", "va", "mirar", "detingudament,", "examinà", "la", "gruixària", "del", "sostre", "de", "terra", "i", "digué:"]}, {"k": "d", "n": null, "t": ["—Ja", "tenim", "casa."]}, {"k": "p", "n": 42, "t": ["I", "aquella", "nit,", "com", "que", "en", "arribar", "a", "baix", "ja", "era", "tard,", "van", "quedar-se", "a", "dormir", "a", "la", "llinda", "del", "bosc,", "però", "a", "partir", "de", "l’endemà,", "i", "durant", "tres", "dies,", "van", "anar", "pujant", "tot", "allò", "que", "havien", "recollit", "a", "les", "botigues", "del", "poble.", "Ho", "havien", "de", "traslladar", "a", "l’esquena,", "car", "el", "bosc", "era", "massa", "espès", "i", "de", "terra", "massa", "accidentat", "per", "fer-hi", "entrar", "els", "carrets,", "que", "van", "haver", "de", "deixar", "al", "camí."]}, {"k": "p", "n": null, "t": ["Ho", "van", "col·locar", "tot", "a", "l’interior", "de", "la", "cova,", "per", "si", "plovia,", "però", "havien", "arreplegat", "tantes", "coses", "que,", "gran", "i", "tot", "com", "era,", "no", "ho", "era", "prou", "perquè,", "un", "cop", "plena,", "hi", "poguessin", "dormir.", "Va", "ser", "per", "això", "que", "la", "darrera", "nit,", "quan", "ja", "era", "tot", "dalt,", "van", "decidir", "que", "també", "construirien", "una", "barraca."]}, {"k": "p", "n": 43, "t": ["I", "l’endemà", "van", "posar-se", "a", "la", "feina,", "però", "van", "començar", "per", "la", "comuna,", "perquè,", "com", "va", "dir", "l’Alba:"]}, {"k": "d", "n": null, "t": ["—No", "hi", "ha", "cap", "necessitat", "que", "ho", "embrutem", "tot."]}, {"k": "p", "n": null, "t": ["Amb", "l’aixada", "i", "el", "caveguet,", "doncs,", "van", "obrir", "una", "rasa", "a", "trenta", "metres", "de", "l’habitatge", "i", "van", "amuntegar", "tota", "la", "terra", "que", "havien", "tret", "en", "un", "costat", "per", "tal", "de", "poder", "anar-la", "tirant", "dins", "i", "cobrir", "així", "cada", "cop", "els", "excrements."]}, {"k": "p", "n": 44, "t": ["I", "va", "ser", "al", "cap", "de", "poques", "hores", "que", "van", "deixar", "en", "llibertat", "la", "Xica.", "Aquell", "era", "un", "indret", "amb", "molts", "d’ocells,", "més", "que", "res", "moixons,", "i", "el", "noi", "no", "es", "cansava", "de", "seguir", "llur", "vol", "de", "branca", "en", "branca", "i,", "sovint,", "a", "terra,", "on", "de", "vegades", "es", "barallaven", "per", "un", "cuquet", "o", "d’altres", "menges."]}, {"k": "d", "n": null, "t": ["—Oi", "que", "fan", "gràcia?"]}, {"k": "p", "n": null, "t": ["L’Alba", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Mira", "la", "Xica…"]}, {"k": "p", "n": null, "t": ["La", "cadernera,", "dintre", "la", "gàbia,", "que", "havien", "penjat", "en", "un", "sortint", "d’arrel,", "era", "enfilada,", "molt", "quieta,", "a", "una", "de", "les", "dues", "canyetes", "aguantades", "pels", "filferros", "i,", "amb", "un", "piupiueig", "malenconiós,", "contemplava", "també", "els", "ocells."]}, {"k": "d", "n": null, "t": ["—Està", "trista,", "oi?"]}, {"k": "d", "n": null, "t": ["—És", "clar;", "veu", "els", "altres", "i", "té", "ganes", "de", "sortir."]}, {"k": "d", "n": null, "t": ["—Vols", "que", "l’aviem,", "doncs?"]}, {"k": "d", "n": null, "t": ["—Sí."]}, {"k": "d", "n": null, "t": ["—Però", "jo", "me", "l’estimo…"]}, {"k": "d", "n": null, "t": ["—Precisament", "perquè", "te", "l’estimes,", "Dídac."]}, {"k": "p", "n": null, "t": ["El", "noi", "va", "vacil·lar", "un", "moment,", "com", "si", "s’hi", "pensés,", "aleshores", "es", "va", "atansar", "a", "la", "gàbia", "i", "la", "va", "obrir.", "La", "cadernera,", "però,", "no", "es", "va", "moure", "fins", "al", "cap", "de", "dos", "o", "tres", "minuts,", "que", "saltà", "a", "la", "porteta,", "va", "fer", "un", "refilet", "i,", "després", "d’haver", "mirat", "d’una", "banda", "a", "l’altra,", "va", "emprendre", "un", "vol", "curt", "i", "maldestre", "en", "direcció", "a", "la", "branca", "més", "propera."]}, {"k": "p", "n": 45, "t": ["I", "com", "sigui", "que", "mentre", "dinaven", "l’Alba", "va", "pensar", "que", "seria", "convenient", "d’aprofitar", "els", "taulons", "del", "cul", "dels", "carrets", "per", "fer-ne", "una", "teulada,", "en", "acabar", "van", "baixar", "altre", "cop", "al", "camí", "de", "sota", "amb", "les", "serres", "i", "d’altres", "eines", "i", "es", "van", "passar", "gairebé", "tres", "hores", "desmuntant", "els", "petits", "vehicles."]}, {"k": "p", "n": null, "t": ["Ja", "fosquejava", "quan,", "carregats", "com", "uns", "rucs", "i", "amb", "la", "roba", "enganxada", "al", "cos", "per", "la", "suor,", "van", "travessar", "el", "rierol", "pel", "pas", "de", "prop", "de", "la", "cascada", "i", "van", "amuntegar", "les", "fustes", "al", "costat", "de", "la", "cova,", "on", "la", "noia", "entrà", "a", "buscar", "roba", "per", "tal", "de", "canviar-se", "després", "d’haver-se", "rentat.", "I", "era", "dins", "quan", "en", "Dídac", "va", "cridar:"]}, {"k": "d", "n": null, "t": ["—Alba!", "Alba!", "Mira!"]}, {"k": "p", "n": null, "t": ["La", "cadernera", "havia", "tornat", "a", "la", "gàbia,", "on", "ara,", "tota", "estarrufada,", "es", "disposava", "a", "amagar", "el", "cap", "sota", "l’ala", "com", "feia", "sempre", "per", "dormir.", "L’Alba", "digué:"]}, {"k": "d", "n": null, "t": ["—No", "la", "tanquis.", "Que", "entri", "i", "surti", "quan", "vulgui."]}, {"k": "d", "n": null, "t": ["—Sí.", "Oi", "que", "deu", "ser", "feliç,", "ara?"]}, {"k": "p", "n": 46, "t": ["I,", "tot", "i", "que", "havien", "pujat", "les", "fustes", "amb", "tant", "d’esforç,", "no", "van", "fer", "la", "barraca.", "Eren", "massa", "curtes", "i", "a", "l’Alba", "va", "semblar-li", "que", "potser", "valdria", "més", "obrir", "un", "altre", "forat,", "prop", "de", "la", "cova,", "i", "fer-les", "servir", "de", "lleixes", "per", "tenir-ho", "tot", "ben", "endreçat."]}, {"k": "p", "n": null, "t": ["S’hi", "van", "posar", "amb", "els", "caveguets,", "convençuts", "que", "avançarien", "de", "pressa,", "però", "no", "tenien", "les", "mans", "acostumades", "a", "feines", "d’aquesta", "mena", "i", "de", "seguida", "els", "van", "sortir", "butllofes", "que", "els", "obligaven", "a", "prendre-s’ho", "amb", "calma", "mentre", "no", "se’ls", "formessin", "durícies", "protectores.", "Va", "ser", "durant", "aquests", "dies", "de", "descans", "que", "l’Alba", "començà", "a", "llegir", "el", "diccionari", "de", "medicina.", "Volia", "saber", "tant", "com", "li", "fos", "possible", "del", "cos", "i", "de", "les", "seves", "malures", "per", "si", "un", "dia", "queien", "malalts.", "Ara", "no", "hi", "havia", "cap", "metge", "al", "qual", "es", "pogués", "acudir."]}, {"k": "p", "n": 47, "t": ["I", "no", "van", "acabar,", "doncs,", "la", "segona", "cova", "fins", "al", "cap", "de", "més", "d’una", "mesada,", "un", "matí", "bròfec", "que", "amenaçava", "pluja.", "Pel", "cel", "es", "passejaven", "tot", "de", "núvols", "negres", "darrera", "els", "quals", "brandava", "una", "tempesta", "que", "es", "descarregà", "a", "la", "matinada,", "quan", "els", "trons,", "molt", "propers,", "els", "van", "desvetllar", "i", "obligaren", "la", "noia", "o", "sortir", "a", "buscar", "la", "Xica,", "que", "ja", "estava", "molla."]}, {"k": "p", "n": null, "t": ["L’endemà", "continuava", "plovent,", "i", "va", "ploure", "durant", "quatre", "dies", "i", "cinc", "nits;", "l’atmosfera", "es", "refrescà", "i,", "en", "tornar", "a", "brillar", "el", "sol,", "ja", "feia", "un", "temps", "gairebé", "hivernal.", "Van", "haver", "de", "posar-se", "els", "jerseis."]}, {"k": "p", "n": 48, "t": ["I", "van", "traslladar", "llurs", "possessions", "a", "la", "cova", "que", "havien", "fet,", "on", "ja", "hi", "havia", "les", "lleixes", "instal·lades,", "però", "una", "part", "de", "les", "coses", "de", "menjar", "van", "deixar-la", "amb", "ells", "i", "l’Alba", "ho", "aprofità", "per", "fer", "inventari.", "Va", "calcular", "que,", "a", "tot", "estirar,", "en", "tenien", "per", "uns", "vuit", "mesos,", "que", "ja", "era", "molt.", "I,", "al", "mateix", "temps,", "era", "poc,", "perquè", "al", "bosc", "només", "hi", "havia", "glans", "i", "pinyes", "ara", "que", "l’estació", "de", "les", "móres", "i", "de", "les", "cireretes", "de", "pastor", "ja", "havia", "passat.", "També", "hi", "havia", "aus,", "Però", "no", "disposaven", "d’armes", "per", "caçar-les;", "una", "mica", "tard,", "l’Alba", "va", "pensar", "que", "hauria", "d’haver-se", "endut", "una", "escopeta", "de", "ca", "l’armer."]}, {"k": "p", "n": null, "t": ["En", "Dídac,", "que", "la", "veia", "preocupada,", "va", "dir-li:"]}, {"k": "d", "n": null, "t": ["—I", "també", "hi", "ha", "rels", "i", "herbes", "que", "es", "poden", "menjar.", "A", "casa", "tenia", "un", "conte", "que", "parlava", "d’un", "noi", "perdut", "en", "una", "selva", "que", "en", "vivia."]}, {"k": "p", "n": null, "t": ["L’Alba", "l’acaronà."]}, {"k": "d", "n": null, "t": ["—Sí,", "però", "devia", "ser", "un", "conte", "de", "fades…"]}, {"k": "p", "n": 49, "t": ["I", "hi", "havia", "els", "bolets,", "que", "aquell", "any", "van", "ser", "abundants.", "Sinó", "que", "molts", "no", "s’atrevien", "a", "collir-los;", "ella", "només", "coneixia", "els", "rovellons,", "les", "mocoses,", "els", "fredolics", "i", "els", "pinetells."]}, {"k": "p", "n": null, "t": ["En", "sortien", "a", "buscar", "amb", "dues", "bosses", "de", "plàstic", "i", "després,", "en", "veure", "que", "es", "trinxaven,", "amb", "una", "galleda,", "que", "gairebé", "sempre", "omplien,", "puix", "que", "ella", "era", "una", "bona", "boletaire", "i", "el", "noi", "de", "seguida", "en", "va", "aprendre.", "Van", "fer", "tires", "d’unes", "peces", "de", "roba", "i,", "de", "banda", "de", "vespre,", "els", "enrastellaven", "per", "penjar-los", "a", "la", "cova", "que", "els", "servia", "de", "magatzem."]}, {"k": "p", "n": null, "t": ["També", "van", "amuntegar", "tot", "de", "pinyes", "i", "més", "endavant,", "un", "matí,", "van", "trobar", "tòfones.", "Encara", "que", "no", "n’havien", "menjat", "mai,", "els", "van", "semblar", "bones,", "i,", "a", "partir", "d’aleshores,", "es", "dedicaren", "a", "perseguir-les.", "Però", "n’hi", "havia", "poques,", "o", "potser", "era", "que", "no", "sempre", "les", "sabien", "trobar."]}, {"k": "p", "n": 50, "t": ["I", "durant", "aquells", "mesos,", "cada", "dia", "engegaven", "una", "estona", "el", "transistor", "i", "escoltaven", "els", "espetecs", "de", "l’estàtica,", "car", "totes", "les", "estacions", "continuaven", "silencioses,", "com", "per", "confirmar-los", "que", "vivien", "en", "un", "desert."]}, {"k": "p", "n": null, "t": ["De", "vegades", "el", "noi", "feia", "preguntes", "que", "ella", "no", "s’esperava,", "com", "quan", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Així,", "si", "un", "dia", "ens", "morim,", "ja", "no", "quedarà", "ningú?"]}, {"k": "d", "n": null, "t": ["—Confio", "que", "sí.", "Quan", "siguis", "més", "gran,", "tindrem", "fills."]}, {"k": "p", "n": null, "t": ["En", "Dídac", "se", "la", "va", "mirar", "amb", "la", "boca", "oberta,", "estranyat."]}, {"k": "d", "n": null, "t": ["—Tu", "i", "jo?", "Vols", "dir", "que", "ens", "casarem?"]}, {"k": "p", "n": null, "t": ["I", "quan", "ella", "assentí,", "va", "exclamar", "amb", "tota", "espontaneïtat:"]}, {"k": "d", "n": null, "t": ["—Però", "tu", "ja", "seràs", "vella,", "llavors!"]}, {"k": "p", "n": null, "t": ["Ella", "li", "va", "somriure:"]}, {"k": "d", "n": null, "t": ["—Ja", "veuràs", "com", "no,", "Dídac."]}, {"k": "p", "n": 51, "t": ["I", "en", "aquell", "moment", "ja", "s’havien", "organitzat", "prou", "perquè", "l’Alba", "fes", "una", "mena", "de", "programa", "d’estudis", "per", "al", "noi.", "Ell", "ja", "llegia", "bé,", "i", "escrivia,", "però", "no", "era", "pas", "qüestió", "que", "aquella", "habilitat", "se", "li", "rovellés.", "Gairebé", "cada", "dia,", "doncs,", "dedicava", "una", "estona", "a", "la", "lectura", "del", "llibre", "de", "mecànica,", "una", "disciplina", "per", "la", "qual", "tenia", "molta", "afecció", "i", "que", "ella", "encoratjà,", "car", "els", "havia", "d’ésser", "útil.", "També", "aprenia", "amb", "facilitat", "les", "altres", "coses", "que", "ella", "li", "ensenyava", "oralment,", "sense", "poder", "repenjar-se", "en", "els", "textos", "que", "havia", "estudiat", "a", "col·legi", "i", "que,", "per", "sort,", "encara", "tenia", "frescos.", "I", "quan", "els", "calia", "escriure", "alguna", "frase", "o", "fer", "algun", "dibuix,", "ho", "feien", "a", "terra,", "amb", "un", "cap", "de", "bastó,", "perquè", "no", "disposaven", "de", "paper."]}, {"k": "p", "n": 52, "t": ["I", "va", "ser", "per", "aquell", "temps,", "mentre", "els", "dies", "s’escurçaven", "més", "i", "més", "i", "el", "fred", "augmentava,", "que", "van", "construir", "una", "llar", "rudimentària", "a", "la", "cova.", "Van", "excavar", "un", "forat", "de", "dos", "pams", "de", "profunditat", "per", "dos", "i", "mig", "d’alçada", "i", "tres", "d’amplada", "i", "a", "partir", "de", "l’angle", "exterior", "de", "dalt,", "van", "obrir,", "diagonalment,", "una", "mena", "de", "canal", "que", "donava", "a", "fora,", "el", "van", "revestir", "amb", "lloses", "primes", "que", "els", "calgué", "anar", "a", "cercar", "més", "amunt,", "on", "hi", "havia", "el", "roquissar,", "van", "pastar", "fang", "per", "tapar", "les", "escletxes", "i,", "a", "sobre,", "hi", "van", "clavar", "una", "fusta", "que", "ho", "aguantava."]}, {"k": "p", "n": null, "t": ["De", "nit,", "a", "dins,", "amb", "el", "foc", "encès", "i", "una", "manta", "que", "penjava", "a", "la", "porta,", "sempre", "hi", "havia", "una", "mica", "de", "fum,", "però", "dormien", "calentons", "i", "bé", "sobre", "el", "jaç", "d’herbes", "i", "de", "branquillons", "tendres", "que", "renovaven", "tot", "sovint."]}, {"k": "p", "n": 53, "t": ["I", "de", "bon", "matí,", "quan", "ja", "no", "quedaven", "brases,", "en", "despertar-se", "estaven", "arraulits", "l’un", "contra", "l’altre,", "o", "abraçats,", "i", "hi", "restaven", "bona", "estona", "mentre", "fora", "els", "ocells", "s’eixorivien", "i", "la", "llum", "anava", "creixent.", "Noia", "i", "infant", "s’havien", "acostumat", "a", "dormir", "plegats", "des", "del", "primer", "moment", "i", "el", "contacte", "dels", "cossos", "els", "feia", "sentir-se", "més", "acompanyats."]}, {"k": "p", "n": 54, "t": ["I", "a", "mitjan", "gener", "va", "caure", "una", "nevada", "que", "aquietà", "la", "terra", "i", "abaixà", "el", "cel", "gairebé", "fins", "a", "frec", "de", "les", "copes", "dels", "arbres,", "i", "ells", "van", "calçar-se", "les", "botes", "d’aigua,", "es", "van", "posar", "roba", "gruixuda", "i", "van", "córrer", "pel", "bosc,", "il·lusionats", "com", "dues", "criatures,", "però", "la", "neu", "persistí,", "es", "féu", "monòtona,", "i", "els", "calgué", "netejar", "el", "davant", "de", "la", "cova", "amb", "l’aixada."]}, {"k": "p", "n": null, "t": ["No", "va", "ser", "fins", "aleshores", "que", "l’Alba", "s’entretingué", "a", "classificar", "les", "medecines,", "moltes", "de", "les", "quals", "no", "sabia", "perquè", "servien", "malgrat", "les", "indicacions", "dels", "prospectes", "que", "hi", "havia", "dins.", "Però", "tenia", "el", "llibre", "per", "consultar", "tot", "allò", "que", "no", "entenia", "i,", "a", "poc", "a", "poc,", "s’anava", "orientant."]}, {"k": "p", "n": 55, "t": ["I", "l’hivern", "va", "ser", "dur,", "i", "llarg,", "amb", "glaçades", "persistents", "i", "matins", "fredíssims,", "però", "assolellats,", "que", "ells", "esmerçaven", "fent", "llenya", "per", "tal", "d’alimentar", "la", "llar", "de", "la", "cova", "i", "una", "foguera", "que", "ara,", "des", "de", "la", "nevada,", "tenien", "perpètuament", "encesa", "a", "dos", "metres", "de", "la", "porta,", "on", "van", "netejar-ho", "tot", "de", "brossa", "i", "eixamplaren", "la", "clariana", "per", "no", "provocar", "un", "incendi."]}, {"k": "p", "n": null, "t": ["El", "bosc", "era", "verd", "i", "misteriós", "i", "dels", "arbres", "penjaven", "tot", "de", "gotes", "que", "s’escorrien", "lentament", "en", "el", "silenci", "d’una", "vida", "com", "suspesa", "que", "només", "ells", "pertorbaven", "amb", "llurs", "veus", "i,", "l’Alba,", "amb", "les", "cançons", "que", "li", "pujaven", "als", "llavis", "quan,", "agenollada", "a", "la", "vora", "del", "rierol,", "rentava", "amb", "les", "mans", "balbes", "i", "la", "memòria", "trista."]}, {"k": "p", "n": 56, "t": ["I", "abans", "de", "la", "primavera", "van", "tenir", "un", "dia", "malastruc", "que", "mig", "immobilitzà", "la", "noia", "durant", "una", "mesada", "llarga.", "En", "anar", "a", "alçar-se,", "després", "d’una", "caiguda", "des", "de", "dalt", "del", "marge,", "on", "havia", "relliscat,", "la", "cama", "esquerra", "no", "li", "va", "respondre", "i", "s’adonà", "que,", "sota", "la", "pell,", "hi", "havia", "una", "protuberància,", "com", "si", "des", "de", "dins", "quelcom", "empenyés", "una", "part", "dura", "que", "pugnava", "per", "sortir.", "En", "tocar-se-la,", "el", "dolor", "la", "féu", "gemegar."]}, {"k": "p", "n": null, "t": ["De", "seguida", "va", "comprendre", "que", "s’havia", "trencat", "la", "tíbia", "i,", "sense", "moure’s,", "va", "cridar", "en", "Dídac", "perquè", "li", "portés", "el", "diccionari", "de", "medicina", "i", "dues", "camises.", "Allí", "mateix,", "prop", "del", "torrent", "i", "davant", "la", "cara", "enquimerada", "del", "noi,", "va", "cercar", "l’article", "«fractures»,", "estudià", "un", "gràfic", "de", "la", "cama", "i,", "sense", "perdre", "temps,", "va", "esquinçar", "les", "camises", "per", "fer-ne", "una", "mena", "de", "benes."]}, {"k": "p", "n": null, "t": ["Amb", "les", "dents", "serrades,", "puix", "que", "l’operació", "era", "dolorosa,", "va", "anar", "enfonsant", "l’os", "fins", "que", "els", "dos", "extrems", "tornaren", "a", "coincidir", "i,", "amb", "la", "cama", "estirada,", "va", "fer", "que", "en", "Dídac", "la", "hi", "embolcallés", "estretament", "des", "de", "sota", "el", "genoll", "fins", "prop", "del", "peu.", "Aleshores", "va", "fer-li", "serrar", "dues", "fustetes", "sobre", "les", "quals,", "un", "cop", "posades,", "repetí", "l’embenat", "amb", "les", "tires", "de", "l’altra", "camisa."]}, {"k": "p", "n": null, "t": ["I", "tot", "seguit,", "estalviant", "el", "membre", "ferit,", "s’arrossegà", "cap", "a", "la", "cova."]}, {"k": "p", "n": 57, "t": ["I", "s’hi", "va", "estar", "més", "de", "vint", "dies", "sense", "moure’s,", "covant", "secretament", "el", "temor", "d’haver", "fet", "malament", "la", "reducció", "i", "quedar-se", "coixa", "per", "sempre."]}, {"k": "p", "n": null, "t": ["En", "Dídac,", "que", "ara", "havia", "de", "tenir", "cura", "del", "menjar", "i", "del", "foc,", "va", "tallar", "amb", "paciència", "una", "de", "les", "galledes", "de", "plàstic", "per", "convertir-la", "en", "una", "mena", "de", "palangana", "on", "ella", "podia", "fer", "les", "seves", "necessitats", "sense", "haver", "d’alçar-se", "gaire", "i,", "després,", "va", "tallar", "i", "polir", "dues", "crosses", "amb", "dues", "branques", "en", "forca", "prou", "resistents", "perquè", "la", "noia", "s’hi", "pogués", "repenjar."]}, {"k": "p", "n": null, "t": ["Mai", "no", "s’allunyava", "gaire,", "per", "si", "ella", "el", "necessitava,", "però", "l’Alba", "era", "soferta", "i", "s’entretenia", "moltes", "hores", "llegint", "i", "bellugant", "el", "peu", "com", "el", "llibre", "recomanava.", "De", "vegades,", "això", "els", "feia", "riure."]}, {"k": "p", "n": 58, "t": ["I", "quan", "va", "començar", "a", "sortir,", "amb", "les", "crosses", "que", "substituïen", "la", "cama", "malalta,", "en", "Dídac", "no", "la", "perdia", "de", "vista", "en", "tota", "l’estona,", "per", "si", "vacil·lava.", "Però", "ella", "només", "va", "vacil·lar", "els", "dos", "primers", "cops,", "més", "que", "res", "per", "culpa", "de", "la", "cama", "bona", "que,", "durant", "aquelles", "tres", "setmanes,", "semblava", "haver-se", "desacostumat", "de", "caminar.", "A", "l’altra", "ara", "ja", "feia", "dies", "que", "hi", "tenia", "una", "frisança", "molestosa", "que", "de", "bona", "gana", "li", "hauria", "fet", "treure’s", "els", "draps", "per", "poder", "rascar-se,", "i", "ella", "la", "resistia", "com", "havia", "resistit", "la", "sofrença", "de", "les", "primeres", "nits,", "com", "s’havia", "sobreposat", "al", "traumatisme", "d’aquell", "dia,", "ara", "semblava", "molt", "de", "temps", "enrera,", "quan", "va", "trobar-se", "amb", "la", "vila", "destruïda,", "la", "gent", "morta,", "i", "tingué", "el", "coratge", "de", "recomençar."]}, {"k": "p", "n": 59, "t": ["I", "el", "primer", "dia", "que", "va", "posar", "el", "peu", "a", "terra", "i", "féu", "unes", "passes", "cauteloses,", "encara", "amb", "una", "crossa", "per", "si", "calia,", "va", "veure", "que", "havia", "fet", "un", "bon", "treball", "i", "que", "l’os", "estava", "ben", "soldat.", "Es", "va", "arrencar", "les", "benes", "i", "les", "fustes", "i", "tots", "dos,", "ella", "i", "en", "Dídac,", "es", "van", "quedar", "llarga", "estona", "mirant", "la", "llisor", "de", "la", "cama", "pàl·lida,", "on", "la", "pell", "semblava", "més", "fina.", "El", "noi", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—No", "es", "nota", "res,", "oi?"]}, {"k": "p", "n": null, "t": ["Però", "ella,", "en", "tocar-s’ho", "amb", "els", "dits,", "va", "palpar", "una", "lleu", "irregularitat,", "com", "si", "un", "dels", "caps", "pugés", "una", "fracció", "de", "mil·límetre", "sobre", "l’altre.", "La", "diferència", "no", "devia", "ser", "prou", "important,", "car", "aviat", "va", "veure", "que", "no", "coixejava,", "com", "havia", "temut."]}, {"k": "p", "n": 60, "t": ["I", "ara", "ja", "tornava", "a", "fer", "bo", "i", "el", "bosc", "es", "despertava", "de", "la", "seva", "letàrgia", "hivernal.", "Arreu", "hi", "havia", "brots", "nous,", "el", "cabal", "del", "rierol", "havia", "augmentat", "i", "es", "tornaven", "a", "sentir", "les", "xiscladisses", "dels", "ocells", "que", "es", "preparaven", "a", "aparellar-se."]}, {"k": "p", "n": null, "t": ["La", "Xica,", "que", "s’havia", "passat", "tot", "l’hivern", "pràcticament", "a", "la", "gàbia,", "va", "fer-se", "fonedissa", "i", "ja", "es", "pensaven", "haver-la", "perduda", "per", "sempre", "quan", "un", "matí", "en", "Dídac", "va", "cridar", "l’Alba:"]}, {"k": "d", "n": null, "t": ["—Guaita-te-la,", "tu!"]}, {"k": "p", "n": null, "t": ["Els", "havia", "tornat", "amb", "una", "altra", "cadernera,", "sinó", "que", "ara", "no", "semblava", "disposada", "a", "reintegrar-se", "al", "seu", "refugi.", "La", "parella", "va", "escollir", "un", "esbarzer", "alt", "i", "hi", "va", "fer", "niu.", "L’Alba", "i", "en", "Dídac", "es", "van", "sentir", "feliços."]}, {"k": "p", "n": 61, "t": ["I", "cap", "a", "mitjan", "maig", "les", "provisions", "havien", "minvat", "tant,", "bo", "i", "el", "racionament", "imposat", "per", "l’Alba,", "que", "van", "decidir", "de", "baixar", "de", "nou", "a", "la", "plana,", "on", "no", "havien", "estat", "en", "tot", "l’hivern.", "A", "l’altra", "banda", "del", "camí", "s’estenia", "un", "plantat", "en", "el", "qual", "alternaven", "els", "ametllers", "i", "les", "oliveres.", "Ningú", "no", "n’havia", "collit", "el", "fruit", "i", "al", "peu", "dels", "arbres", "es", "veia", "un", "petit", "escampall", "d’olives", "arrugades", "entorn", "del", "pinyol,", "inaprofitables,", "i", "d’ametlles", "despreses", "de", "la", "clofolla", "exterior.", "En", "alguns", "indrets", "els", "grans", "de", "blat", "caiguts", "de", "les", "espigues", "de", "la", "collita", "de", "l’estiu", "anterior", "havien", "fructificat", "i", "ara", "s’alçaven", "tot", "de", "menudes", "clapes", "on", "el", "cereal", "ja", "granava.", "La", "noia", "digué:"]}, {"k": "d", "n": null, "t": ["—És", "llàstima", "que", "no", "tinguem", "cap", "falç…"]}, {"k": "d", "n": null, "t": ["—Segaríem?"]}, {"k": "d", "n": null, "t": ["—Sí.", "Ara", "ho", "haurem", "de", "fer", "amb", "les", "mans,", "si", "podem."]}, {"k": "p", "n": null, "t": ["Van", "recollir", "dues", "bosses", "d’ametlles", "i", "durant", "un", "parell", "de", "setmanes", "van", "repetir", "el", "viatge", "cada", "dia.", "I", "cada", "dia", "descobrien", "coses", "noves:", "figueres,", "una", "vinya,", "nogueres,", "uns", "quants", "presseguers…", "Si", "ho", "volien", "aprofitar", "tot", "se’ls", "preparava", "un", "estiu", "i", "una", "tardor", "de", "feina", "llarga…"]}, {"k": "p", "n": 62, "t": ["I", "al", "juliol", "van", "començar", "la", "sega", "amb", "unes", "tisores.", "Tallaven", "les", "tiges", "arran", "d’espiga", "i,", "dalt,", "estenien", "la", "collita", "en", "una", "clapa", "neta", "de", "bosc", "per", "tal", "que", "s’acabés", "d’assecar.", "Era", "una", "tasca", "ingrata", "i", "lenta", "que", "els", "ocupava", "gairebé", "de", "sol", "a", "sol.", "Vestits", "tots", "dos", "amb", "una", "simple", "camisa", "que", "els", "protegia", "el", "cos", "i", "deixava", "circular", "lliurement", "l’aire", "per", "damunt", "la", "pell", "suada,", "anaven", "omplint", "bosses", "de", "plàstic", "al", "llarg", "dels", "bancals,", "feblement", "ombrejats", "pels", "arbres,", "i,", "a", "migdia,", "corrien", "cap", "al", "rierol,", "allí", "planer,", "on", "es", "refrescaven", "abans", "de", "la", "pausa", "del", "dinar", "en", "qualque", "tou", "d’herba.", "I", "ara", "que", "es", "tornaven", "a", "veure", "despullats,", "l’Alba", "observà", "que", "s’havien", "aprimat", "durant", "l’hivern."]}, {"k": "d", "n": null, "t": ["—Se’t", "dibuixen", "totes", "les", "costelles,", "Dídac.", "Entre", "els", "menjars", "que", "fem", "i", "que", "has", "crescut…"]}, {"k": "d", "n": null, "t": ["—He", "crescut?", "No", "ho", "noto,", "jo."]}, {"k": "d", "n": null, "t": ["—És", "natural.", "Devem", "haver", "crescut", "tots", "dos."]}, {"k": "d", "n": null, "t": ["—Tu", "tens", "els", "pits", "més", "grossos,", "eh?"]}, {"k": "d", "n": null, "t": ["—Potser", "sí.", "O", "potser", "s’hi", "veuen", "perquè", "estic", "més", "seca.", "Mentre", "no", "agafem", "una", "anèmia…"]}, {"k": "p", "n": null, "t": ["Però", "tots", "dos", "se", "sentien", "forts", "i", "després", "es", "tornaven", "a", "posar", "la", "camisa", "per", "sortir", "sota", "el", "sol", "i", "continuaven", "treballant", "fins", "a", "la", "posta."]}, {"k": "p", "n": 63, "t": ["I", "a", "darreries", "d’estiu", "la", "noia", "estava", "tan", "colrada", "que,", "un", "dia,", "en", "Dídac", "li", "va", "dir:"]}, {"k": "d", "n": null, "t": ["—Gairebé", "ets", "tan", "negra", "com", "jo,", "ara…"]}, {"k": "d", "n": null, "t": ["—És", "que", "tu", "ho", "ets", "poc."]}, {"k": "d", "n": null, "t": ["—I", "com", "és", "que", "hi", "ha", "gent", "negra", "i", "gent", "blanca?"]}, {"k": "d", "n": null, "t": ["—Ho", "fa", "un", "pigment", "de", "la", "pell.", "Vaig", "llegir", "que", "se’n", "diu", "melanina."]}, {"k": "d", "n": null, "t": ["—M’agradaria", "més", "ser", "blanc,", "a", "mi."]}, {"k": "d", "n": null, "t": ["—Per", "què?", "El", "negre", "és", "ben", "bonic."]}, {"k": "d", "n": null, "t": ["—Però", "al", "poble", "els", "nois", "em", "feien", "mofa.", "I", "alguns", "grans", "també."]}, {"k": "d", "n": null, "t": ["—Ara", "ja", "no", "et", "passara", "més.", "Només", "som", "tu", "i", "jo,", "Dídac."]}, {"k": "d", "n": null, "t": ["—I", "a", "tu", "t’és", "igual", "que", "ho", "sigui,", "de", "negre?"]}, {"k": "d", "n": null, "t": ["—Ja", "saps", "que", "sí.", "I", "a", "tu", "no", "et", "fa", "res", "que", "sigui", "blanca?"]}, {"k": "d", "n": null, "t": ["—Oh,", "no!"]}, {"k": "d", "n": null, "t": ["—Som", "el", "darrer", "blanc", "i", "el", "darrer", "negre,", "Dídac.", "Després", "de", "nosaltres,", "la", "gent", "ja", "no", "hi", "pensara", "més,", "en", "el", "color", "de", "la", "pell."]}, {"k": "p", "n": null, "t": ["I", "es", "va", "quedar", "cavil·losa,", "perquè", "encara", "no", "se", "li", "havia", "acudit", "que,", "si", "per", "atzar", "no", "restava", "ningú", "més,", "el", "món", "futur", "podia", "ésser", "totalment", "diferent."]}]};
+const $ = s => document.querySelector(s);
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem('mmso:'+k); return v===null?d:JSON.parse(v) }catch(e){ return d } },
+  set(k,v){ try{ localStorage.setItem('mmso:'+k,JSON.stringify(v)) }catch(e){} }
+};
+let mode = store.get('mode','scroll'), theme = store.get('theme','light'), scale = store.get('scale',1), gloss = store.get('gloss',true);
+const blocks = DATA.blocks, root = document.documentElement;
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const THEMES = [['light','Claro'],['sepia','Sepia'],['azul','Azul'],['dark','Oscuro'],['contrast','Contraste']];
+
+function headHTML(){
+  return `<div class="head"><div class="kicker">${esc(DATA.author)}</div><h1>${esc(DATA.title)}</h1>
+  <div class="sub">${esc(DATA.sub)}</div><div class="orn"></div><div class="note">${esc(DATA.note)}</div></div>`;
+}
+function blockHTML(b, from, to){
+  from = from||0; to = to==null ? b.t.length : to;
+  return ((b.n && from===0) ? `<span class="num">${b.n}</span>` : '') + b.t.slice(from,to).join(' ');
+}
+function pHTML(bi, from, to){ const b = blocks[bi]; return `<p class="${b.k==='d'?'d':''}" data-b="${bi}">${blockHTML(b,from,to)}</p>` }
+
+/* ---------- ajustes ---------- */
+function applyTheme(){
+  root.dataset.theme = theme; store.set('theme',theme);
+  document.querySelectorAll('#aThemes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.t===theme));
+}
+function applyGloss(){ document.body.classList.toggle('nogloss', !gloss); $('#tGloss').checked = gloss; store.set('gloss',gloss) }
+function applyScale(){ root.style.setProperty('--sc', scale); $('#sVal').textContent = Math.round(scale*100)+'%'; store.set('scale',scale) }
+
+const FONTS = {
+  serif:null,
+  atkinson:"'Atkinson Hyperlegible',system-ui,sans-serif",
+  dyslexic:"'OpenDyslexic','Atkinson Hyperlegible','Comic Sans MS',system-ui,sans-serif",
+  sans:"system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+};
+const A0 = {font:'serif',lh:null,ls:0,ws:0,left:false,bold:false,ruler:false,
+            motionOff:matchMedia('(prefers-reduced-motion: reduce)').matches,rate:1};
+let A = Object.assign({}, A0, store.get('a11y',{}));
+const ruler = $('#ruler'); let rulerY = innerHeight/2;
+function lhNow(){ return A.lh!=null ? A.lh : (mode==='book' ? 1.5 : 1.75) }
+function placeRuler(){
+  if(!A.ruler) return;
+  const base = mode==='book' ? bookFont() : 19*scale;
+  const h = Math.max(40, Math.round(base*lhNow()*2.1));
+  ruler.style.height = h+'px'; ruler.style.transform = `translateY(${Math.round(rulerY-h/2)}px)`;
+}
+['touchstart','touchmove'].forEach(ev=>addEventListener(ev, e=>{ if(A.ruler && e.touches[0]){ rulerY = e.touches[0].clientY; placeRuler() } }, {passive:true}));
+addEventListener('pointermove', e=>{ if(A.ruler && e.pointerType==='mouse'){ rulerY = e.clientY; placeRuler() } }, {passive:true});
+
+function syncPanel(){
+  $('#aFont').value = A.font;
+  $('#aLh').value = lhNow(); $('#oLh').textContent = (+lhNow()).toFixed(1);
+  $('#aLs').value = A.ls; $('#oLs').textContent = A.ls ? '+'+Math.round(A.ls*100)+'%' : 'normal';
+  $('#aWs').value = A.ws; $('#oWs').textContent = A.ws ? '+'+Math.round(A.ws*100)+'%' : 'normal';
+  $('#aLeft').checked = A.left; $('#aBold').checked = A.bold;
+  $('#aRuler').checked = A.ruler; $('#aMotion').checked = A.motionOff; $('#aRate').value = String(A.rate);
+  $('#sVal').textContent = Math.round(scale*100)+'%';
+}
+function applyA(){
+  const st = root.style, ff = FONTS[A.font];
+  if(ff){ st.setProperty('--ff',ff); st.setProperty('--ffg',ff) } else { st.removeProperty('--ff'); st.removeProperty('--ffg') }
+  if(A.lh==null) st.removeProperty('--lh'); else st.setProperty('--lh',A.lh);
+  st.setProperty('--ls',A.ls+'em'); st.setProperty('--ws',A.ws+'em');
+  document.body.classList.toggle('left',!!A.left); document.body.classList.toggle('bold',!!A.bold);
+  ruler.style.display = A.ruler ? 'block' : 'none';
+  placeRuler(); syncPanel(); store.set('a11y',A);
+}
+function changed(){ stopSpeak(); applyA(); clearTimeout(changed.t); changed.t = setTimeout(rebuildForSettings, 250) }
+$('#aFont').onchange = e => { A.font = e.target.value; changed() };
+$('#aLh').oninput = e => { A.lh = +e.target.value; changed() };
+$('#aLs').oninput = e => { A.ls = +e.target.value; changed() };
+$('#aWs').oninput = e => { A.ws = +e.target.value; changed() };
+$('#aLeft').onchange = e => { A.left = e.target.checked; changed() };
+$('#aBold').onchange = e => { A.bold = e.target.checked; changed() };
+$('#aRuler').onchange = e => { A.ruler = e.target.checked; applyA() };
+$('#aMotion').onchange = e => { A.motionOff = e.target.checked; applyA() };
+$('#aRate').onchange = e => { A.rate = +e.target.value; applyA() };
+$('#tGloss').onchange = e => { gloss = e.target.checked; applyGloss(); stopSpeak(); rebuildForSettings() };
+function setScale(v){ scale = Math.max(0.7, Math.min(1.8, +v.toFixed(2))); applyScale(); placeRuler(); stopSpeak(); clearTimeout(changed.t); changed.t = setTimeout(rebuildForSettings,250) }
+$('#fPlus').onclick = $('#sPlus').onclick = () => setScale(scale+0.1);
+$('#fMinus').onclick = $('#sMinus').onclick = () => setScale(scale-0.1);
+$('#pDys').onclick = () => {
+  Object.assign(A,{font:'dyslexic',lh:1.9,ls:0.05,ws:0.18,left:true,bold:false,ruler:true});
+  scale = Math.max(scale,1.2); applyScale(); theme = 'sepia'; applyTheme(); changed();
+  $('#aStatus').textContent = 'Perfil dislexia aplicado: letra OpenDyslexic, más espacio, texto a la izquierda, fondo sepia y regla de lectura.';
+};
+$('#pReset').onclick = () => {
+  A = Object.assign({}, A0); scale = 1; applyScale(); theme = 'light'; applyTheme(); changed();
+  $('#aStatus').textContent = 'Valores originales restaurados.';
+};
+THEMES.forEach(([k,label])=>{
+  const b = document.createElement('button'); b.className='btn'; b.dataset.t=k; b.textContent=label;
+  b.onclick = () => { theme = k; applyTheme() }; $('#aThemes').append(b);
+});
+function openSheet(on){
+  document.body.classList.toggle('sheet-open', on);
+  if(on){ syncPanel(); applyTheme(); $('#aClose').focus() }
+}
+document.querySelectorAll('.js-set').forEach(b=>b.onclick = () => openSheet(true));
+$('#aClose').onclick = $('#scrim').onclick = () => openSheet(false);
+addEventListener('keydown', e=>{ if(e.key==='Escape') openSheet(false) });
+
+/* ---------- lectura (scroll) ---------- */
+const article = $('#article'); let scrollPs = [];
+function buildScroll(){
+  article.innerHTML = headHTML() + blocks.map((b,i)=>pHTML(i)).join('') +
+    '<div class="endmark"><b>· · ·</b>Aquí termina el fragmento del documento.</div>';
+  scrollPs = [...article.querySelectorAll('p[data-b]')];
+}
+function topBlock(){
+  const hh = $('#top').offsetHeight + 8;
+  for(const p of scrollPs){ if(p.getBoundingClientRect().bottom > hh) return +p.dataset.b }
+  return scrollPs.length-1;
+}
+let rafS = 0;
+addEventListener('scroll', ()=>{
+  if(rafS || mode!=='scroll') return;
+  rafS = requestAnimationFrame(()=>{
+    rafS = 0;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    $('#prog').style.width = (max>0 ? scrollY/max*100 : 0)+'%';
+    store.set('scrollB', topBlock());
+  });
+}, {passive:true});
+let auto = false, autoPos = 0, autoT = 0;
+function autoLoop(t){
+  if(!auto) return;
+  if(!autoT) autoT = t;
+  const dt = Math.min(t-autoT,100)/1000; autoT = t;
+  autoPos += (+$('#sSpeed').value)*dt;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  if(autoPos>=max){ scrollTo(0,max); setAuto(false); return }
+  scrollTo(0,autoPos); requestAnimationFrame(autoLoop);
+}
+function setAuto(on){
+  auto = on && mode==='scroll';
+  $('#tAuto').setAttribute('aria-pressed',auto);
+  $('#tAuto').innerHTML = auto ? '<b>❚❚</b>Pausa' : '<b>▶</b>Auto';
+  if(auto){ autoPos = scrollY; autoT = 0; requestAnimationFrame(autoLoop) }
+}
+$('#tAuto').onclick = () => setAuto(!auto);
+['wheel','touchstart'].forEach(ev=>article.addEventListener(ev, ()=>{ if(auto) setAuto(false) }, {passive:true}));
+
+/* ---------- libro ---------- */
+const stage = $('#stage'), bookEl = $('#book');
+let pages = [], leaves = [], prog = [], f = 0, L = 0, pw = 0, ph = 0, pad = 0, stW = 0, stH = 0, built = false;
+function metrics(){
+  stW = stage.clientWidth; stH = stage.clientHeight;
+  pw = Math.max(200, stW-14); ph = Math.max(260, stH-16);
+  pad = Math.round(Math.min(26, Math.max(15, pw*0.055)));
+}
+function bodyBox(){ const l = pad+6, t = pad+2, b = 36; return {l, t, w: pw-l-pad, h: ph-t-b} }
+function bookFont(){ return Math.max(12, Math.min(36, 17*scale)) }
+
+function paginate(){
+  const bb = bodyBox(), fs = bookFont(), m = $('#measure');
+  m.style.width = bb.w+'px'; m.style.height = bb.h+'px'; m.style.fontSize = fs+'px'; m.innerHTML = '';
+  const out = []; let cur = []; const H = bb.h;
+  const over = () => { const last = m.lastElementChild; return !!last && last.getBoundingClientRect().bottom - m.getBoundingClientRect().top > H + 0.5 };
+  const flush = () => { out.push({items:cur}); cur = []; m.innerHTML = '' };
+  m.insertAdjacentHTML('beforeend', headHTML());
+  cur.push({head:true,bi:-1,from:0});
+  for(let bi=0; bi<blocks.length; bi++){
+    const b = blocks[bi], n = b.t.length; let from = 0;
+    while(from<n){
+      m.insertAdjacentHTML('beforeend', pHTML(bi,from,n));
+      const el = m.lastElementChild;
+      if(!over()){ cur.push({bi,from,to:n}); from = n; break }
+      let lo = 0, hi = n-from;
+      while(hi-lo>1){ const mid=(lo+hi)>>1; el.innerHTML = blockHTML(b,from,from+mid); if(over()) hi=mid; else lo=mid }
+      if(lo===0){ if(cur.length===0) lo = 1; else { m.removeChild(el); flush(); continue } }
+      const rem = n-from-lo; if(rem>0 && rem<4 && lo>7) lo -= (4-rem);
+      cur.push({bi,from,to:from+lo}); from += lo; flush();
+    }
+  }
+  if(cur.length) flush();
+  m.innerHTML = '';
+  out.forEach(p => { p.start = {bi:p.items[0].bi, from:p.items[0].from||0} });
+  return out;
+}
+function leafHTML(lf){
+  if(lf.t==='cover'){
+    return `<div class="frame"><div class="by">${esc(DATA.author)}</div>
+      <svg viewBox="0 0 200 110" fill="none" stroke="#e6cf9b" stroke-width="1.6" aria-hidden="true"><ellipse cx="100" cy="46" rx="62" ry="15"/><path d="M70 40c4-18 56-18 60 0"/>
+      <path d="M54 50c-18 22-26 40-26 52M146 50c18 22 26 40 26 52M100 62v44M78 60c-8 20-12 34-12 46M122 60c8 20 12 34 12 46" stroke-width="1" opacity=".55"/></svg>
+      <h2>${esc(DATA.title)}</h2><div class="ct-sub">${esc(DATA.sub)}</div></div><i class="gutter"></i><i class="shade"></i><i class="cast"></i>`;
+  }
+  if(lf.t==='end') return `<div class="frame"><div class="ct-sub">fi del fragment</div></div><i class="gutter"></i><i class="shade"></i><i class="cast"></i>`;
+  const bb = bodyBox();
+  const inner = lf.pg.items.map(it => it.head ? headHTML() : pHTML(it.bi,it.from,it.to)).join('');
+  return `<div class="body txt" lang="ca" style="left:${bb.l}px;top:${bb.t}px;width:${bb.w}px;height:${bb.h}px;font-size:${bookFont()}px">${inner}</div>
+    <div class="pn">${lf.num}</div><i class="gutter"></i><i class="shade"></i><i class="cast"></i>`;
+}
+function buildBook(anchor){
+  metrics(); pages = paginate();
+  const defs = [{t:'cover'}]; pages.forEach((p,i)=>defs.push({t:'page',pg:p,num:i+1})); defs.push({t:'end'});
+  L = defs.length;
+  bookEl.innerHTML = '';
+  bookEl.style.cssText = `left:${Math.round((stW-pw)/2)}px;top:${Math.round((stH-ph)/2)}px;width:${pw}px;height:${ph}px`;
+  leaves = defs.map((d,k)=>{
+    const el = document.createElement('div');
+    el.className = 'leaf' + (d.t==='cover'||d.t==='end' ? ' cover' : '');
+    el.style.zIndex = L-k; el.innerHTML = leafHTML(d);
+    bookEl.append(el);
+    return {el, d, tok:0, shade:el.querySelector('.shade'), cast:el.querySelector('.cast')};
+  });
+  f = 0; if(anchor) f = anchorToF(anchor);
+  f = Math.max(0, Math.min(L-1, f));
+  prog = leaves.map((_,k)=> k<f ? 1 : 0);
+  leaves.forEach((_,k)=>applyProg(k,prog[k]));
+  rest();
+  $('#aGo').max = L-1;
+  updateUI(); built = true;
+}
+const cmp = (a,b) => a.bi!==b.bi ? a.bi-b.bi : a.from-b.from;
+function anchorToF(a){ let pi = 0; for(let i=0;i<pages.length;i++){ if(cmp(pages[i].start,a)<=0) pi = i } return pi+1 }
+function currentAnchor(){
+  const lf = leaves[f]; if(!lf) return null;
+  if(lf.d.t==='page') return lf.d.pg.start;
+  return f>0 ? pages[pages.length-1].start : null;
+}
+function applyProg(k,p){
+  prog[k] = p; const lf = leaves[k];
+  lf.el.style.transform = p<=0 ? 'none' : `perspective(1500px) rotateY(${(-p*90).toFixed(2)}deg)`;
+  lf.el.style.webkitTransform = lf.el.style.transform;
+  lf.el.style.visibility = p>=0.995 ? 'hidden' : 'visible';
+  lf.shade.style.opacity = (p*0.5).toFixed(3);
+  const nx = leaves[k+1]; if(nx) nx.cast.style.opacity = (Math.sin(Math.PI*Math.min(1,p))*0.5).toFixed(3);
+}
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+let curAnim = null;
+function rest(){
+  curAnim = null;
+  leaves.forEach((l,k)=>{
+    l.el.style.zIndex = 1;
+    l.el.style.display = k===f ? 'block' : 'none';
+    if(k===f){ prog[k] = 0; applyProg(k,0); l.el.style.visibility = 'visible' }
+  });
+}
+function beginMove(k){            // solo dos hojas visibles: la que se mueve y la de debajo
+  leaves.forEach((l,j)=>{ l.el.style.display = (j===k||j===k+1) ? 'block' : 'none' });
+  leaves[k].el.style.zIndex = 2; leaves[k+1].el.style.zIndex = 1;
+  leaves[k+1].el.style.visibility = 'visible';
+}
+function settle(){                // termina al instante cualquier giro en curso
+  if(!curAnim) return;
+  const c = curAnim; leaves[c.k].tok++; applyProg(c.k, c.target); rest();
+}
+function animate(k,target,dur){
+  const lf = leaves[k], tok = ++lf.tok, p0 = prog[k];
+  curAnim = {k,target};
+  if(A.motionOff || p0===target){ applyProg(k,target); rest(); return }
+  const d = Math.max(220, dur*Math.abs(target-p0)), t0 = performance.now();
+  (function step(now){
+    if(lf.tok!==tok) return;
+    const t = Math.min(1,(now-t0)/d);
+    applyProg(k, p0+(target-p0)*ease(t));
+    if(t<1) requestAnimationFrame(step); else { applyProg(k,target); rest() }
+  })(t0);
+}
+function goTo(n){
+  n = Math.max(0, Math.min(L-1,n)); settle(); if(n===f) return;
+  if(Math.abs(n-f)===1 && !A.motionOff){
+    const k = Math.min(f,n), dir = n>f ? 1 : -1;
+    beginMove(k); f = n; animate(k, dir>0 ? 1 : 0, 520);
+  } else {
+    leaves.forEach((_,k)=>{ prog[k] = k<n ? 1 : 0; applyProg(k,prog[k]) });
+    f = n; rest();
+  }
+  updateUI();
+}
+function updateUI(){
+  const n = pages.length, lf = leaves[f];
+  $('#pgLabel').textContent = !lf ? '' : lf.d.t==='cover' ? 'Cubierta' : lf.d.t==='end' ? 'Fin' : lf.d.num+' / '+n;
+  $('#bPrev').disabled = f<=0; $('#bNext').disabled = f>=L-1;
+  $('#aGo').value = f; $('#oGo').textContent = $('#pgLabel').textContent;
+  leaves.forEach((l,k)=>l.el.setAttribute('aria-hidden', k===f ? 'false' : 'true'));
+  const an = currentAnchor(); if(an) store.set('bookA', an);
+}
+/* gestos: deslizar con el dedo; tocar los lados */
+let T = null, noClick = 0;
+stage.addEventListener('touchstart', e=>{
+  if(e.touches.length!==1){ T = null; return }
+  const t = e.touches[0]; T = {x:t.clientX, y:t.clientY, mode:null, dir:null, k:-1, p:0, v:0, lx:t.clientX};
+}, {passive:true});
+stage.addEventListener('touchmove', e=>{
+  if(!T) return;
+  const t = e.touches[0], dx = t.clientX-T.x, dy = t.clientY-T.y;
+  if(!T.mode){
+    if(Math.abs(dx)<8 && Math.abs(dy)<8) return;
+    if(Math.abs(dx) <= Math.abs(dy)){ T = null; return }
+    T.mode = 'h'; T.dir = dx<0 ? 'next' : 'prev';
+    T.k = T.dir==='next' ? f : f-1;
+    if(T.k<0 || T.k>=L-1 && T.dir==='next' || T.k>=L){ T = null; return }
+    settle(); T.k = T.dir==='next' ? f : f-1;
+    if(T.k<0 || T.k>=L-1){ T = null; return }
+    beginMove(T.k); T.x = t.clientX; T.lx = t.clientX;     // empieza desde aqui, sin salto
+  }
+  e.preventDefault();
+  const dx2 = t.clientX - T.x, fac = pw*0.85;
+  T.p = Math.max(0, Math.min(1, T.dir==='next' ? -dx2/fac : 1 - dx2/fac));
+  T.v = t.clientX - T.lx; T.lx = t.clientX;
+  applyProg(T.k, T.p);
+}, {passive:false});
+function endTouch(){
+  if(!T || T.mode!=='h'){ T = null; return }
+  const d = T; T = null; noClick = performance.now();
+  let target;
+  if(d.dir==='next') target = (d.p>0.4 || (d.v<-4 && d.p>0.08)) ? 1 : 0;
+  else target = (d.p<0.6 || (d.v>4 && d.p<0.92)) ? 0 : 1;
+  f = target===1 ? d.k+1 : d.k; animate(d.k, target, 520); updateUI();
+}
+stage.addEventListener('touchend', endTouch);
+stage.addEventListener('touchcancel', endTouch);
+stage.addEventListener('click', e=>{
+  if(performance.now()-noClick < 450) return;
+  const r = stage.getBoundingClientRect();
+  goTo(f + ((e.clientX - r.left) < r.width*0.3 ? -1 : 1));
+});
+$('#bNext').onclick = () => goTo(f+1);
+$('#bPrev').onclick = () => goTo(f-1);
+$('#aGo').oninput = e => goTo(+e.target.value);
+addEventListener('keydown', e=>{
+  if(mode!=='book' || e.target.matches('select,input')) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); goTo(f+1) }
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); goTo(f-1) }
+});
+function rebuildForSettings(){ if(mode==='book' && built) buildBook(currentAnchor()) }
+let rz = 0;
+function onResize(){
+  clearTimeout(rz);
+  rz = setTimeout(()=>{ if(mode==='book' && built && (Math.abs(stage.clientWidth-stW)>2 || Math.abs(stage.clientHeight-stH)>40)) buildBook(currentAnchor()) }, 250);
+}
+addEventListener('resize', onResize); addEventListener('orientationchange', onResize);
+if(document.fonts) document.fonts.addEventListener('loadingdone', ()=>{ clearTimeout(changed.t); changed.t = setTimeout(rebuildForSettings,150) });
+
+/* ---------- voz ---------- */
+const synth = window.speechSynthesis;
+let speaking = false, spGen = 0, hlEl = null;
+const tmpEl = document.createElement('div');
+function plainBlock(bi,from,to){
+  tmpEl.innerHTML = blockHTML(blocks[bi],from,to).replace(/<i class="g">.*?<\/i>/g,'').replace(/<span class="num">\d+<\/span>/,'');
+  return tmpEl.textContent.replace(/\s+/g,' ').trim();
+}
+function hl(el){ if(hlEl) hlEl.classList.remove('speaking'); hlEl = el||null; if(el) el.classList.add('speaking') }
+function setSpeakUI(on){
+  speaking = on;
+  document.querySelectorAll('.js-speak').forEach(b=>{ b.setAttribute('aria-pressed',on); b.innerHTML = on ? '<b>■</b>Parar' : '<b>🔊</b>Escuchar' });
+}
+function stopSpeak(){ spGen++; if(synth) synth.cancel(); hl(null); setSpeakUI(false) }
+function pickVoice(){
+  const vs = synth.getVoices(), ca = vs.find(v=>/^ca/i.test(v.lang));
+  if(ca) return {v:ca,msg:''};
+  const es = vs.find(v=>/^es/i.test(v.lang));
+  return {v:es||null, msg:'Este móvil no tiene voz en catalán: se usa '+(es?'una voz en español':'la voz por defecto')+' y sonará con acento. Instala una voz catalana en los ajustes del sistema para mejorarlo.'};
+}
+function speakList(list, done){
+  const my = ++spGen; let i = 0; const {v,msg} = pickVoice();
+  const st = $('#aStatus'); if(msg) st.textContent = msg;
+  const next = () => {
+    if(my!==spGen) return;
+    if(i>=list.length){ hl(null); done && done(); return }
+    const it = list[i++]; hl(it.el);
+    if(mode==='scroll' && it.el) it.el.scrollIntoView({block:'center', behavior:A.motionOff?'auto':'smooth'});
+    const chunks = it.text.match(/[^.!?…]+[.!?…]*\s*/g) || [it.text]; let c = 0;
+    const nc = () => {
+      if(my!==spGen) return;
+      if(c>=chunks.length){ next(); return }
+      const t = chunks[c++].trim(); if(!t){ nc(); return }
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = v ? v.lang : 'ca-ES'; if(v) u.voice = v; u.rate = A.rate; u.onend = nc;
+      u.onerror = e => { if(e.error!=='interrupted' && e.error!=='canceled'){ st.textContent = 'No se pudo leer en voz alta ('+e.error+').'; if(my===spGen) stopSpeak() } };
+      synth.speak(u);
+    };
+    nc();
+  };
+  next();
+}
+function bookSpeak(){
+  if(!speaking) return;
+  const lf = leaves[f];
+  if(f===0){ goTo(1); setTimeout(bookSpeak, A.motionOff?50:800); return }
+  if(!lf || lf.d.t!=='page'){ stopSpeak(); return }
+  const kids = lf.el.querySelector('.body').children;
+  const list = lf.d.pg.items.map((it,idx)=>({text: it.head ? DATA.title+'. '+DATA.author+'.' : plainBlock(it.bi,it.from,it.to), el:kids[idx]}));
+  speakList(list, ()=>{ if(!speaking) return; goTo(f+1); setTimeout(bookSpeak, A.motionOff?50:800) });
+}
+document.querySelectorAll('.js-speak').forEach(b=>b.onclick = () => {
+  if(!synth) return;
+  if(speaking){ stopSpeak(); return }
+  setSpeakUI(true);
+  if(mode==='book') bookSpeak();
+  else { const s0 = topBlock(); speakList(blocks.map((_,i)=>({text:plainBlock(i), el:scrollPs[i]})).slice(s0), stopSpeak) }
+});
+if(!synth) document.querySelectorAll('.js-speak').forEach(b=>b.style.display='none');
+addEventListener('pagehide', ()=>{ if(synth) synth.cancel() });
+
+
+/* ---- aviso de ayuda para dislexia ---- */
+const dysBanner = $('#dysBanner');
+if(store.get('dysX',false)) dysBanner.hidden = true;
+$('#dysOn').onclick = () => { $('#pDys').click(); store.set('dysX',true); dysBanner.hidden = true; openSheet(true) };
+$('#dysMore').onclick = () => openSheet(true);
+$('#dysX').onclick = () => { store.set('dysX',true); dysBanner.hidden = true };
+
+/* ---------- modo ---------- */
+function gotoBlock(bi){ if(bi<0){ scrollTo(0,0); return } const p = scrollPs[bi]; if(p) p.scrollIntoView({block:'start'}) }
+function setMode(m, init){
+  let anchor = null, bIdx = -1;
+  if(!init){ stopSpeak(); if(mode==='scroll') bIdx = topBlock(); else if(built) anchor = currentAnchor() }
+  mode = m; store.set('mode',m); document.body.dataset.mode = m;
+  $('#mScroll').setAttribute('aria-pressed', m==='scroll'); $('#mBook').setAttribute('aria-pressed', m==='book');
+  $('#prog').style.display = m==='scroll' ? '' : 'none';
+  if(m!=='scroll') setAuto(false);
+  syncPanel(); placeRuler();
+  if(m==='book'){
+    requestAnimationFrame(()=>{
+      let a = anchor; if(!a && !init && bIdx>=0) a = {bi:bIdx, from:0}; if(!a && init) a = store.get('bookA',null);
+      buildBook(a);
+      const h = $('#hint'); h.style.opacity = 1; clearTimeout(setMode.t); setMode.t = setTimeout(()=>h.style.opacity = 0, 4500);
+    });
+  } else requestAnimationFrame(()=>{
+    if(init) gotoBlock(store.get('scrollB',-1)); else if(anchor) gotoBlock(anchor.bi);
+    scrollTo(scrollX, scrollY);
+  });
+}
+$('#mScroll').onclick = () => { if(mode!=='scroll') setMode('scroll') };
+$('#mBook').onclick = () => { if(mode!=='book') setMode('book') };
+
+/* ---------- arranque ---------- */
+applyTheme(); applyGloss(); applyScale(); applyA();
+buildScroll();
+setMode(mode, true);
+</script>
+</body>
+</html>
